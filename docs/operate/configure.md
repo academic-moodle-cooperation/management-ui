@@ -50,7 +50,7 @@ All under `app.*` and applied at runtime once the config loads, so a deployment 
 - **`logoUrl` / `orgLogoUrl`** — the app logo and an optional organization logo (empty by default).
 - **`faviconUrl`** — default `assets/favicon/favicon.svg`, a *relative* URL resolved against the app's base path. The shell drops any existing favicon links and injects the configured SVG plus an `.ico` link derived from it (`.svg` → `.ico`) for browsers without SVG-favicon support, so ship both files side by side.
 - **`locale`** — the active language. Plugins ship their own translations.
-- **`darkMode`** — default `true`. Set it to `false` when your theme has no dark variant: the UI then always uses the light appearance and the Light/Dark/System toggle disappears from the header. A user's earlier choice is kept in their browser, so it comes back if you switch dark mode on again. A user whose OS or earlier choice is dark may still see the loading screen in dark for a moment, because the shell cannot read `config.json` until after the first paint.
+- **`darkMode`** — default `true`. Set it to `false` when your theme has no dark variant: the UI then always uses the light appearance and the Light/Dark/System toggle disappears from the header. A user's earlier choice is kept in their browser, so it comes back if you switch dark mode on again. Write it as a JSON boolean, `false` not `"false"`: any other value is ignored with a console warning and dark mode stays on. A user whose OS or earlier choice is dark may still see the loading screen in dark for a moment, because the shell cannot read `config.json` until after the first paint.
 
 ## Look it up
 

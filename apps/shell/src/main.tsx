@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import ReactDOM from "react-dom/client";
 
 // Order matters and is load-bearing: the library stylesheet ships its own
@@ -21,6 +21,7 @@ import { setOpencastMajor } from "@oc-mui/utils";
 import { ConfigLoadError } from "./components/ConfigLoadError";
 import { DynamicRouterProvider } from "./components/DynamicRouterProvider";
 import { PluginInitializer } from "./components/PluginInitializer";
+import { resolveDarkMode } from "./services/darkMode";
 import { exposeSharedModules } from "./shared/sharedModules";
 
 // Build-time constant from vite.config (VERSION's major); plugins read it via
@@ -196,7 +197,9 @@ const AppWithConfig = () => {
   // toggle. The provider sits here rather than at the root because it needs
   // the config; until the config loads it allows dark mode, matching the
   // `index.html` bootstrap.
-  const darkMode = config.app.darkMode !== false;
+  // Memoised on the raw value so an invalid one warns once, not per render.
+  const rawDarkMode: unknown = config.app.darkMode;
+  const darkMode = useMemo(() => resolveDarkMode(rawDarkMode), [rawDarkMode]);
 
   // If config is not ready, show a loading state
   if (isLoading) {
