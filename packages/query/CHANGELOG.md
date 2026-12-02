@@ -1,5 +1,17 @@
 # @oc-mui/query
 
+## 2.2.0
+
+### Minor Changes
+
+- cd68248: New `app.darkMode` setting (default `true`). Set it to `false` to keep the UI in the light appearance and hide the Light/Dark/System toggle in the header. `ThemeModeProvider` takes a matching `darkMode` prop, and `useThemeMode()` now reports `darkModeEnabled`; `setTheme` does nothing while dark mode is off.
+
+### Patch Changes
+
+- bdd4c9b: A GraphQL error on a field of a single record no longer fails the whole request. When every error's path runs through a list entry (for example one event's publication URI failing to resolve), the fetcher logs a warning and returns the partial data, so the Videos and Series tables still load. Errors that concern the request as a whole, such as an authorization failure, still fail it.
+- Updated dependencies [cd68248]
+  - @oc-mui/ui-config@2.1.0
+
 ## 2.1.2
 
 ### Patch Changes

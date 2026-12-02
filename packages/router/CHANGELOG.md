@@ -1,5 +1,13 @@
 # @oc-mui/router
 
+## 1.1.5
+
+### Patch Changes
+
+- Updated dependencies [cd68248]
+- Updated dependencies [bdd4c9b]
+  - @oc-mui/query@2.2.0
+
 ## 1.1.4
 
 ### Patch Changes

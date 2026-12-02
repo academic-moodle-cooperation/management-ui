@@ -1,5 +1,15 @@
 # @oc-mui/app-runtime
 
+## 1.0.6
+
+### Patch Changes
+
+- Updated dependencies [cd68248]
+- Updated dependencies [bdd4c9b]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/router@1.1.5
+
 ## 1.0.5
 
 ### Patch Changes

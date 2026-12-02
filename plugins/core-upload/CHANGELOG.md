@@ -1,5 +1,16 @@
 # @oc-mui/plugin-core-upload
 
+## 1.1.6
+
+### Patch Changes
+
+- Updated dependencies [cd68248]
+- Updated dependencies [bdd4c9b]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/router@1.1.5
+
 ## 1.1.5
 
 ### Patch Changes
