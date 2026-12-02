@@ -10,7 +10,16 @@ import type { EpisodesLayout } from "../episodesTableConfig";
  * a stored value would otherwise pin the user against a later config change
  * they never opted out of.
  */
-const storedLayoutAtom = atomWithStorage<EpisodesLayout | null>("episodes_layout", null);
+/** Exported for tests. */
+export const storedLayoutAtom = atomWithStorage<EpisodesLayout | null>(
+  "episodes_layout",
+  null,
+  undefined,
+  // Read the stored choice on the first render. Without it the atom starts at
+  // `null`, so the table paints the default layout and then jumps to the
+  // user's choice once the atom mounts.
+  { getOnInit: true },
+);
 
 export interface EpisodesLayoutOptions {
   /** `episodesTable.defaultLayout` — used until the user picks a layout. */

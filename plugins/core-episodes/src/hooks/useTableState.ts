@@ -43,13 +43,22 @@ export function useTableState<State extends TableBaseState, Action extends Table
   // "the user's own choices", so a non-empty initial value would count as a
   // choice the user never made and pin columns against the config (#373
   // found this via the old `{ title: true }` seed).
+  // `getOnInit` reads the stored value on the first render; without it both
+  // atoms start at their initial value and the table repaints once mounted.
   const sortingAtom = useMemo(
-    () => atomWithStorage<SortingState>(sortingAtomKey, [{ id: "startDate", desc: true }]),
+    () => atomWithStorage<SortingState>(
+        sortingAtomKey,
+        [{ id: "startDate", desc: true }],
+        undefined,
+        { getOnInit: true },
+      ),
     [sortingAtomKey],
   );
 
   const columnVisibilityAtom = useMemo(
-    () => atomWithStorage<VisibilityState>(columnVisibilityAtomKey, {} as VisibilityState),
+    () => atomWithStorage<VisibilityState>(columnVisibilityAtomKey, {} as VisibilityState, undefined, {
+        getOnInit: true,
+      }),
     [columnVisibilityAtomKey],
   );
 
