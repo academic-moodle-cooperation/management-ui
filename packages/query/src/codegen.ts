@@ -12,7 +12,6 @@ const config: CodegenConfig = {
   schema: "./src/schema-20.graphql",
   overwrite: true,
   documents: "./src/**/*.graphql",
-  emitLegacyCommonJSImports: false,
   generates: {
     "./src/gql-generated.ts": {
       plugins: [
