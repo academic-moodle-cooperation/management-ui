@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { defaultConfig } from "../../packages/ui-config/src";
+
 import { stubShellBoot } from "./_mock-backend";
 
 /**
@@ -36,4 +38,42 @@ test("§7.2 dark mode flips the tokens (adds .dark, changes --background)", asyn
   // The shell's "System" appearance follows prefers-color-scheme reactively.
   await expect.poll(() => cssVar(page, "--background"), { timeout: 10_000 }).not.toBe(lightBg);
   expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(true);
+});
+
+test("§7.2 app.darkMode: false keeps the light appearance and hides the toggle", async ({
+  page,
+}) => {
+  const config = { ...defaultConfig, app: { ...defaultConfig.app, darkMode: false } };
+  await stubShellBoot(page, config);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/management-ui/");
+  await expect(page.getByRole("link", { name: /home/i })).toBeVisible({ timeout: 15_000 });
+
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
+    .toBe(false);
+  await expect(page.getByRole("button", { name: /toggle theme/i })).toHaveCount(0);
+});
+
+test('§7.2 a quoted app.darkMode ("false") is rejected with a warning, not read as truthy', async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "warning") warnings.push(msg.text());
+  });
+  const config = {
+    ...defaultConfig,
+    app: { ...defaultConfig.app, darkMode: "false" as unknown as boolean },
+  };
+  await stubShellBoot(page, config);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/management-ui/");
+  await expect(page.getByRole("link", { name: /home/i })).toBeVisible({ timeout: 15_000 });
+
+  // Invalid value → default (`true`): the OS preference still applies.
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
+    .toBe(true);
+  expect(warnings.some((w) => w.includes("app.darkMode"))).toBe(true);
 });
