@@ -51,7 +51,17 @@ export const episodesConfigSchema = z.object({
     .optional(),
   episodesTable: z
     .object({
+      /**
+       * Whether events that are still SCHEDULED (not recorded yet) appear in
+       * the table. `false` hides them — for deployments that list upcoming
+       * recordings elsewhere. Filtered per page in the browser: Opencast has
+       * no server-side "exclude status" filter, so a page can show fewer rows
+       * than the page size and the total still counts scheduled events.
+       */
+      showScheduled: z.boolean().optional(),
       columns: z.array(tableColumnItemSchema).optional(),
+      /** Layout shown until the user picks one (falls back to list while the gallery is disabled). */
+      defaultLayout: z.enum(["list", "gallery"]).optional(),
       views: z
         .object({
           list: tableViewConfigSchema.optional(),
@@ -99,6 +109,7 @@ export const episodesConfigDefaults: EpisodesConfig = {
     ],
   },
   episodesTable: {
+    showScheduled: true,
     views: {
       list: { enabled: true },
       gallery: {
