@@ -1,5 +1,18 @@
 # @oc-mui/plugin-core-series
 
+## 1.3.1
+
+### Patch Changes
+
+- Updated dependencies [cd68248]
+- Updated dependencies [bdd4c9b]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/ui-config@2.1.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/providers@4.0.3
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/router@1.1.5
+
 ## 1.3.0
 
 ### Minor Changes

@@ -1,5 +1,14 @@
 # @oc-mui/plugin-admin-marketplace-v2
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [cd68248]
+- Updated dependencies [bdd4c9b]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/query@2.2.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,23 @@
 # @oc-mui/plugin-core-episodes
 
+## 1.4.0
+
+### Minor Changes
+
+- dffdc0c: Add `episodesTable.defaultLayout` (`"list"` | `"gallery"`) to choose the view the episodes table opens in. The user's own list/gallery choice is now remembered in the browser and wins over the configured default.
+
+### Patch Changes
+
+- fb1023f: The episodes table reads the saved layout, sorting and column choices from the browser on its first render, so it no longer briefly shows the default layout before switching to the saved one.
+- 8a89d8a: Episodes list and gallery view now remember shown/hidden columns separately. The list keeps the existing stored choices; the gallery starts from its configured defaults.
+- Updated dependencies [cd68248]
+- Updated dependencies [bdd4c9b]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/ui-config@2.1.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/router@1.1.5
+
 ## 1.3.2
 
 ### Patch Changes
