@@ -235,6 +235,10 @@ function sidebar() {
             text: "003 — Shell plus core plugins",
             link: "/reference/decisions/003-shell-plus-core-plugins",
           },
+          {
+            text: "004 — Component look as a role stylesheet",
+            link: "/reference/decisions/004-component-look-as-role-stylesheet",
+          },
         ],
       },
     ],
