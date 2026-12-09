@@ -130,12 +130,12 @@ This is a convenience of the client, not access control. Anyone can edit their o
 ## 3. Theme Contract
 
 **Authoritative document:** [`plugins/styling.md`](../extend/styling.md).
-**Contract version:** 2.1
+**Contract version:** 2.2
 
 ### Summary of guarantees
 
 - The **semantic CSS tokens** listed in the styling contract are stable across 1.x. Adding new tokens is **minor**; removing or renaming is **major**.
-- The **CSS layer order** (`theme, base, plugins, components, utilities`, declared in [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/globals.css)) is stable.
+- The **CSS layer order** (`theme, base, ui, plugins, components, utilities`, declared in [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/globals.css)) is stable. The `ui` layer belongs to `@oc-mui/ui` and has two parts in a fixed order, `ui.parts` then `ui.style`; plugins do not write into it.
 - The **plugin CSS layering rule** is stable: remote/JAR plugin stylesheets are loaded into the `plugins` cascade layer (`@import … layer(plugins)`, done by `@oc-mui/remote-plugin-loader`). Cascade-layer order — not stylesheet load order — determines precedence: plugin utilities beat the host's `base` (preflight) layer, the host's `utilities` layer beats plugin utilities where class names collide (so host chrome never depends on a plugin's sheet), a plugin escalates a colliding rule on its own DOM with `!important` (Tailwind's `!` modifier), and the host's design tokens stay unlayered and therefore always win. Full model: [`plugins/styling.md`](../extend/styling.md#load-order).
 - Orgs provide themes by **overriding token values only** (via CSS custom properties under `:root` and `.dark`). They must not rely on targeting internal class names.
 - **Appearance axis (light/dark/system) is shell-provided and orthogonal to the org theme.** The shell mounts an appearance provider and a header toggle; it applies a `.dark` class on `<html>` that activates the dark token block. A theme should define **both** `:root` (light) and `.dark` (dark) so it looks right in either appearance — the `.dark` block is no longer optional in practice.
@@ -300,6 +300,7 @@ No contract change is allowed without the changeset - plugins cannot cope with s
 
 ## Changelog
 
+- **2026-12-09:** Theme Contract bumped to 2.2 (minor). A new cascade layer `ui`, split into `ui.parts` and `ui.style`, is declared between `base` and `plugins` (`theme, base, ui, plugins, components, utilities`). The order of the existing layers among themselves is unchanged, and the layer is empty: no component's look has moved into it yet, so nothing renders differently. It is the place the look of the base components moves to ([ADR-004](./decisions/004-component-look-as-role-stylesheet.md)); from there a plugin's stylesheet and a caller's utility class beat a component's own look in every state.
 - **2026-11-23:** No contract change (Theme stays 2.1, Config stays 1.0). New optional `app.darkMode` key (default `true`): `false` pins the light appearance and hides `ThemeModeToggle`. `useThemeMode()` gains `darkModeEnabled`, and `setTheme` does nothing while it is `false`. The key is not added to the Config Contract's stable core keys. A theme should still ship both `:root` and `.dark`, because dark mode stays on by default.
 - **2026-11-06:** Bug fix — no contract change. The §4 runtime switch now holds on the JAR and `.local-plugins` paths too, as this document always said: the shell had applied it to bundled plugins only. For that, phase 1 of those paths loads declared config plugins only, which is what [Distribution](../extend/distribution.md) described. §4 now names the lookup key, the namespace. [Architecture](./architecture.md), [Releases & versioning](../contribute/release.md) and [Host upgrades](../extend/host-upgrades.md) no longer call every observable change major: only a breaking one is, as the per-contract rules here already said.
 - **2026-11-06:** Plugin Runtime API bumped to 1.2 (minor), `PLUGIN_API_VERSION` is `"1.2.0"`. New exports for tab-scoped previews and pauses (see [§2](#tab-scoped-previews-and-pauses)), and the object registry builtin gains `registry.getTypes`. Existing plugins are unaffected.
