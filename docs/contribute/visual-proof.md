@@ -38,6 +38,8 @@ node apps/playground/scripts/measure.mjs --out tmp/gallery/head --shell
 node apps/playground/scripts/compare.mjs tmp/gallery/base tmp/gallery/head
 ```
 
+If the base branch has moved on since you branched, `origin/develop` contains changes your branch does not have, and they show up as differences. Either update your branch first or measure the commit you branched from: `--ref $(git merge-base HEAD origin/develop)`.
+
 `pnpm gallery:measure` and `pnpm gallery:compare` are shortcuts for the two scripts.
 
 `compare.mjs` ends with one line per measurement, `same` or `DIFFERENT`. For a differing capture it writes a picture to `tmp/gallery/head/diff/` that shows the changed pixels in magenta; for differing values it prints the element, the state and the property.
