@@ -36,6 +36,10 @@ i18n
   .init({
     partialBundledLanguages: true,
     fallbackLng: "en",
+    // An empty string is a deliberate "render nothing" translation (optional
+    // headings and descriptions). i18next 27 would otherwise treat it as
+    // missing and fall back to the other language or the key.
+    returnEmptyString: true,
     ns: ["common", "series", "episodes", "upload", "marketplace"], // Split namespaces for better organization
     defaultNS: "common",
     backend: {
@@ -57,8 +61,8 @@ i18n
 
 export * from "./translationLoader";
 export { i18n as i18nConfig };
-export const useI18n = useTranslation;
-export const Trans = i18nTrans;
+export const useI18n: typeof useTranslation = useTranslation;
+export const Trans: typeof i18nTrans = i18nTrans;
 export const LinkText = (props: { to: string; title: string; children?: React.ReactNode }) => {
   return (
     <a
