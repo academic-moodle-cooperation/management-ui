@@ -1,5 +1,3 @@
-import { useEffect, type ReactNode } from "react";
-
 import {
   Badge,
   Button,
@@ -21,6 +19,10 @@ import {
 
 import { marks, type Want } from "../marks";
 import { Section } from "../Section";
+
+import { escaped, usePluginSheet } from "./plugin-sheet";
+
+import type { ReactNode } from "react";
 
 /**
  * Not a component: the fixture for the cascade. It answers one question about
@@ -74,7 +76,6 @@ const CALLER_CASES: { id: string; className: string; want: Want }[] = [
 // the host would generate the same rules in its `utilities` layer and the
 // case would prove nothing about the `plugins` layer.
 const arbitrary = (utility: string, value: string) => `${utility}-[${value}]`;
-const escaped = (className: string) => className.replace(/[[\](),.]/g, "\\$&");
 
 const PLUGIN = {
   fill: arbitrary("bg", "rgb(101,102,103)"),
@@ -106,23 +107,9 @@ const PLUGIN_CASES: { id: string; className: string; want: Want }[] = [
   },
 ];
 
-/** Loads the fixture's plugin sheet exactly the way the remote plugin loader does. */
-function usePluginStylesheet() {
-  useEffect(() => {
-    const css = PLUGIN_RULES.map(
-      ([className, declaration]) => `.${escaped(className)} { ${declaration} }`,
-    ).join("\n");
-    const url = URL.createObjectURL(new Blob([css], { type: "text/css" }));
-    const style = document.createElement("style");
-    style.dataset["precedenceFixture"] = "";
-    style.textContent = `@import url(${JSON.stringify(url)}) layer(plugins);`;
-    document.head.appendChild(style);
-    return () => {
-      style.remove();
-      URL.revokeObjectURL(url);
-    };
-  }, []);
-}
+const PLUGIN_SHEET = PLUGIN_RULES.map(
+  ([className, declaration]) => `.${escaped(className)} { ${declaration} }`,
+).join("\n");
 
 /* ------------------------------------------------------------------ */
 /* The components under test                                           */
@@ -310,7 +297,7 @@ const PARTS: Part[] = [
 ];
 
 export function PrecedenceFixture() {
-  usePluginStylesheet();
+  usePluginSheet(PLUGIN_SHEET);
 
   return (
     <Section id="precedence" title="Precedence (fixture)">

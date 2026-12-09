@@ -6,15 +6,18 @@ A change to the styling of a base component reaches every screen of every deploy
 
 ## What is measured
 
-The [playground](../../apps/playground/README.md) hosts a **component gallery**: one section per file in `packages/ui/src/components/ui/`, plus three fixtures for what a section cannot show.
+The [playground](../../apps/playground/README.md) hosts a **component gallery**: one section per file in `packages/ui/src/components/ui/`, plus four fixtures for what a section cannot show.
 
 | Fixture | What it shows |
 |---|---|
 | `sidebar-states` | The side navigation collapsed to the icon rail, floating, inset, and as the sheet it becomes on a narrow screen |
 | `menu-entries` | A dropdown menu, open, with every kind of entry and an open sub menu |
 | `precedence` | Every component with a class passed by a caller and with a class that only a plugin stylesheet has |
+| `layers` | A probe for the order of the cascade layers: rules in `ui.parts` and `ui.style` against the preflight reset, a plugin stylesheet and a caller's class |
 
-Four measurements are taken from it:
+`layers` is a probe. It has cases for the check of the cascade and nothing to look at, so it is left out of the captures and of the dump of computed values.
+
+Four measurements are taken from the gallery:
 
 | Measurement | Script | What it proves |
 |---|---|---|
@@ -86,6 +89,8 @@ The captures use the same input without that shield: a picture shows what a pers
 `check-caller-wins.mjs` reports, not judges. As long as a base component carries its look in utility classes, a caller's class loses in some states (a `bg-*` class beats the resting fill and loses to the component's `hover:` fill), and the number of lost cases is the measurement. `compare.mjs` fails when a case that held on the baseline is lost on your branch.
 
 With `--strict` the script fails on any lost case. A component whose look has moved into a stylesheet is expected to pass that.
+
+The report has three groups: `caller` (a class of the host build), `plugin` (a class only a plugin stylesheet has) and `layer` (the rules of the `layers` probe among themselves). The probe holds every case on a build that declares the layer `ui` below `plugins`. On a build that does not, the probe's own sheet is the first to name the layer; it then comes last, and the plugin and caller cases of the probe are reported as lost.
 
 ## Adding a component
 

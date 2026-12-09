@@ -29,9 +29,10 @@ The gallery keeps its state in the URL:
 src/gallery/
 ├── Gallery.tsx        # the list of sections and fixtures
 ├── sections/          # the sections, grouped by kind; one per file in packages/ui/src/components/ui/
-├── fixtures/          # hard states and the cascade: sidebar-states, menu-entries, precedence
+├── fixtures/          # hard states and the cascade: sidebar-states, menu-entries, precedence, layers
 ├── marks.ts           # shot() and marks(): what the scripts read from an element
-└── determinism.ts     # the fixed clock and the seeded Math.random()
+├── determinism.ts     # the fixed clock and the seeded Math.random()
+└── translations.ts    # the English texts of the shared namespace, for the components that translate
 scripts/               # measure, capture, compare, dump-computed, check-caller-wins
 ```
 

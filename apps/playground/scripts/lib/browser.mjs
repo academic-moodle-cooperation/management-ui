@@ -151,7 +151,7 @@ export async function openViewUnscrolled(page, baseUrl, params) {
   }
 }
 
-/** What the gallery offers: `{ sections, fixtures, overlays }`, arrays of ids. */
+/** What the gallery offers: `{ sections, fixtures, overlays, probes }`, arrays of ids. */
 export async function readIndex(page, baseUrl) {
   await openView(page, baseUrl, {});
   return page.evaluate(() => {
@@ -161,6 +161,7 @@ export async function readIndex(page, baseUrl) {
       sections: list("data-gallery-sections"),
       fixtures: list("data-gallery-fixtures"),
       overlays: list("data-gallery-overlays"),
+      probes: list("data-gallery-probes"),
     };
   });
 }
@@ -169,11 +170,13 @@ export async function readIndex(page, baseUrl) {
  * The views a script walks: every section and fixture on its own, and every
  * overlay once more in its opened state. `only` narrows it to some ids.
  */
-export function listViews(index, { only, profile = "desktop" } = {}) {
+export function listViews(index, { only, profile = "desktop", probes = false } = {}) {
   const wanted = only ? only.split(",") : null;
   const views = [];
   for (const id of [...index.sections, ...index.fixtures]) {
     if (wanted && !wanted.includes(id)) continue;
+    // A probe has cases for the check of the cascade and nothing to look at.
+    if (!probes && index.probes.includes(id)) continue;
     views.push({ id, name: id, params: { only: id }, fixture: index.fixtures.includes(id) });
     // The side navigation only has an opened state where it is a sheet.
     const opens = index.overlays.includes(id) && (id !== "sidebar-states" || profile === "touch");

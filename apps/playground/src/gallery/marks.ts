@@ -30,6 +30,10 @@ export type Want = Record<string, string>;
  * `"background-color@hover"`: the value is then expected in that state only
  * (and while pressed, which includes the pointer).
  */
-export function marks(id: string, who: "none" | "caller" | "plugin" = "none", want: Want = {}) {
+export function marks(
+  id: string,
+  who: "none" | "caller" | "plugin" | "layer" = "none",
+  want: Want = {},
+) {
   return { "data-case": id, "data-who": who, "data-want": JSON.stringify(want) };
 }
