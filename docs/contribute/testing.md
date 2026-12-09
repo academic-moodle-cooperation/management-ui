@@ -217,6 +217,21 @@ of the machine that produced them, and the tier is deliberately not part of
 `pnpm verify`. Re-run it when a UI change makes a shipped image wrong, and
 commit the result.
 
+The same spec has a second use: `playwright.shell-pages.config.ts` runs it for
+the [visual proof](./visual-proof.md), where the pictures of two commits *are*
+compared. `SHELL_PAGES_OUT` and `SHELL_PAGES_SCHEME` send its output there;
+without them the spec behaves as described here.
+
+## Component gallery — proof for changes to a base component
+
+The playground hosts a gallery of every base component of `@oc-mui/ui`, and
+scripts next to it capture it, dump its computed values and check whether a
+caller's class wins, in Chromium, Firefox and WebKit. A pull request that
+changes how a base component gets its look compares a run on the base branch
+with a run on its own branch. It is not part of `pnpm verify`: it compares two
+commits, it does not assert against a stored baseline. The procedure is on its
+own page: [Proving the look is unchanged](./visual-proof.md).
+
 ## CI layout
 
 The test workflow ([.github/workflows/test.yml](../../.github/workflows/test.yml)) splits into five jobs that run in dependency order:
@@ -257,7 +272,7 @@ Every plugin now ships a `plugin.contract.test.ts`, and on top of the mocked E2E
 
 1. **E2E suites per feature (mocked) — residue only** — largely done: the protocol-driven specs (series, episodes, upload, navigation) are real per-feature flows against the stateful mock, and marketplace activation has its own tier (`pnpm test:marketplace`). What remains is converting the residual hand-run protocol steps; `pnpm protocol:coverage` sorts that backlog (steps that have already failed at least once come first).
 2. **Coverage gates — extend to the apps** — seven packages (`utils`, `plugin-system`, `store`, `router`, `query`, `i18n`, `ui`) now enforce no-regression thresholds in their `vitest.config.ts` (floors set a few points below current coverage, so a real drop fails `pnpm test:coverage`). The apps have no coverage gates yet; extend the same ratchet there, working toward the master-plan target of **60%** for apps. Codecov already ingests uploads from CI.
-3. **Playground as plugin runner** — [apps/playground](../../apps/playground) is a static placeholder today. Phase 4 of the master plan calls for a `?plugin=<id>` query-driven runner that loads any single plugin in isolation, enabling per-plugin visual debugging and reusable E2E fixtures.
+3. **Playground as plugin runner** — [apps/playground](../../apps/playground) hosts the [component gallery](./visual-proof.md) today. Phase 4 of the master plan calls for a `?plugin=<id>` query-driven runner that loads any single plugin in isolation, enabling per-plugin visual debugging and reusable E2E fixtures.
 4. **Visual regression — data screens + promote to CI** — the [visual tier](../../tests/visual/README.md) (`pnpm test:visual`) snapshots the shell landing in light + dark, in both the default theme and an alternate showcase theme (oxford-navy) — those baselines are committed. Remaining: extend it to the key data screens (episodes/series tables), and promote it from an opt-in command to a CI job rendered in a fixed container for byte-stable baselines.
 5. **Remote turbo cache** — the CI jobs each rebuild the workspace today. Enabling Turbo Remote Cache would let `unit`, `contract`, `api-check` and `e2e` share artefacts from `lint-types`, cutting overall pipeline time substantially.
 
