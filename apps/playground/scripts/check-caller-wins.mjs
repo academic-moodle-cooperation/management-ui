@@ -39,6 +39,7 @@ import {
   openViewUnscrolled,
   readIndex,
   startKeyboardFocus,
+  steadily,
 } from "./lib/browser.mjs";
 
 const { values, positionals } = parseArgs({
@@ -104,6 +105,12 @@ const record = (key, who, wanted, got) => {
 
 for (const mode of values.modes.split(",")) {
   for (const view of views) {
+    await steadily(() => checkView(mode, view));
+  }
+}
+
+async function checkView(mode, view) {
+  {
     await openViewUnscrolled(page, values.url, {
       theme: values.theme,
       style: values.style,
@@ -111,7 +118,7 @@ for (const mode of values.modes.split(",")) {
       ...view.params,
     });
     const cases = await page.evaluate(readCases);
-    if (!cases.length) continue;
+    if (!cases.length) return;
     await installShield(page);
     const locator = page.locator('[data-who="caller"], [data-who="plugin"]');
 

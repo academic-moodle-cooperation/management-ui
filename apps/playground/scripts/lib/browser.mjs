@@ -256,6 +256,29 @@ export async function installShield(page) {
 export const STATES = ["hover", "focus-visible", "active"];
 
 /**
+ * How often the pointer was put on an element and the engine did not take
+ * notice. One engine has stretches in which it ignores the pointer
+ * altogether; `steadily` measures a view again when that happened.
+ */
+export const pointer = { misses: 0 };
+
+/**
+ * Runs `measure` and runs it again, at most twice, while the pointer was
+ * ignored in it. An element the pointer never reaches is ignored every time;
+ * the same number of misses twice in a row is therefore taken as the truth.
+ */
+export async function steadily(measure) {
+  let previous = -1;
+  for (let attempt = 0; ; attempt += 1) {
+    const before = pointer.misses;
+    const result = await measure();
+    const missed = pointer.misses - before;
+    if (missed === 0 || missed === previous || attempt === 2) return result;
+    previous = missed;
+  }
+}
+
+/**
  * Puts the element into `state` and returns `true`, or returns `false` when
  * it cannot get there (covered by something else, `pointer-events: none`, not
  * focusable). Call `leaveState` afterwards.
@@ -307,6 +330,7 @@ export async function enterState(page, handle, state) {
     await page.waitForTimeout(20);
   }
   if (!reached) {
+    pointer.misses += 1;
     if (state === "active") await page.mouse.up();
     await page.mouse.move(0, 0);
     return false;

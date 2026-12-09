@@ -55,6 +55,7 @@ import {
   openViewUnscrolled,
   readIndex,
   startKeyboardFocus,
+  steadily,
 } from "./lib/browser.mjs";
 
 const { values, positionals } = parseArgs({
@@ -455,6 +456,15 @@ let stateCount = 0;
 
 for (const mode of values.modes.split(",")) {
   for (const view of views) {
+    const counted = await steadily(() => dumpView(mode, view));
+    elementCount += counted.elements;
+    stateCount += counted.states;
+  }
+}
+
+async function dumpView(mode, view) {
+  const counted = { elements: 0, states: 0 };
+  {
     await openViewUnscrolled(page, values.url, {
       theme: values.theme,
       style: values.style,
@@ -473,7 +483,7 @@ for (const mode of values.modes.split(",")) {
       ...entry,
       states: {},
     }));
-    elementCount += elements.length;
+    counted.elements = elements.length;
 
     const roots = await page.evaluate(() => window.__dump.roots());
     for (const state of STATES) {
@@ -493,7 +503,7 @@ for (const mode of values.modes.split(",")) {
         }
         if (reached) await leaveState(page, state);
         await handle.dispose();
-        stateCount += 1;
+        counted.states += 1;
       }
       if (state === "focus-visible") await clearFocus(page);
     }
@@ -503,6 +513,7 @@ for (const mode of values.modes.split(",")) {
     );
     result.views[`${mode} ${view.name}`] = elements;
   }
+  return counted;
 }
 
 await browser.close();

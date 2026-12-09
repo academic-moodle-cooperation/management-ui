@@ -76,7 +76,7 @@ The scripts put an element into a state with real input: the pointer is moved on
 
 - An element that cannot be reached is reported as `unreachable`, not measured. A disabled button has `pointer-events: none`; nobody can hover it, so there is no hover look to record.
 - While the scripts measure values, the page's own script does not see the input. No tooltip opens, no menu closes. The measurement shows CSS states. A menu entry gets its highlight through the focus the menu gives it, so that look is in the focus state.
-- A state counts only when the engine agrees: after the input, the element has to match `:hover` or `:active`. If it does not, it is reported as `unreachable` as well.
+- A state counts only when the engine agrees: after the input, the element has to match `:hover` or `:active`. If it does not, it is reported as `unreachable` as well. One engine has stretches in which it ignores the pointer altogether; a view in which the pointer was ignored is measured again, at most twice.
 - "Pressed" is measured with the focus the press gave. A pressed button has the focus in two engines and not in the third. Taking the focus away again is no way out: in one engine that ends the pressed state.
 
 The captures use the same input without that shield: a picture shows what a person sees.
