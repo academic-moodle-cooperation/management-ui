@@ -13,7 +13,7 @@ The [playground](../../apps/playground/README.md) hosts a **component gallery**:
 | `sidebar-states` | The side navigation collapsed to the icon rail, floating, inset, and as the sheet it becomes on a narrow screen |
 | `menu-entries` | A dropdown menu, open, with every kind of entry and an open sub menu |
 | `precedence` | Every component with a class passed by a caller and with a class that only a plugin stylesheet has |
-| `layers` | A probe for the order of the cascade layers: rules in `ui.parts` and `ui.style` against the preflight reset, a plugin stylesheet and a caller's class |
+| `layers` | A probe for the order of the cascade layers: rules in `ui.parts` and `ui.style` against the preflight reset, a plugin stylesheet and a caller's class, and a plugin stylesheet that names a layer `ui` itself (it stays inside `plugins`) |
 
 `layers` is a probe. It has cases for the check of the cascade and nothing to look at, so it is left out of the captures and of the dump of computed values.
 

@@ -139,7 +139,7 @@ Below `plugins` sits the layer `ui`. It is reserved for `@oc-mui/ui`: the look o
 
 Because `ui` is below `plugins` and `utilities`, a rule of your plugin's stylesheet and a utility class you pass to a component both beat the component's own look, in every state and without `!important`. Because it is above `base`, the host's preflight reset does not reach a component. A plugin stylesheet that ships Tailwind's preflight is another matter: it sits in `plugins`, above `ui`, and would reset the components. Import only `theme` and `utilities`, as shown below.
 
-Do not write into `ui` from a plugin. A plugin's stylesheet is nested inside `plugins` as a whole, so a `@layer ui { … }` block in it creates a layer of that name *inside* `plugins`, not a rule in the host's `ui` layer.
+A plugin cannot write into `ui`. The loader nests a plugin's stylesheet inside `plugins` as a whole, so a `@layer ui { … }` block in it creates a layer of that name *inside* `plugins` and does not reach the host's `ui` layer. This is measured, not only read from the specification: the gallery's layer probe loads such a sheet the way the loader does, and in Chromium, Firefox and WebKit the block behaves like any other layer of the plugin's own sheet. Its rules therefore sit above every component's look, the same as the rest of your sheet, and they are still below the host's `utilities`. Do not use the name: it reads as if it did something it does not.
 
 The layer is declared today and still empty: no base component has moved yet. A component whose look still sits in utility classes behaves as before.
 

@@ -43,6 +43,22 @@ const UI_SHEET = `
 const PLUGIN_CLASS = ["gallery", "layer", "plugin"].join("-");
 const PLUGIN_SHEET = `.${PLUGIN_CLASS} { background-color: rgb(101, 102, 103); }`;
 
+// A plugin's stylesheet that tries to write into the host's layer `ui`. The
+// loader nests the whole sheet inside `plugins`, so the question is where the
+// block lands. Two layers of the sheet set the same property, the one named
+// `ui` last:
+//
+//   - the block stays inside `plugins`: both are layers of the sheet, the
+//     later one wins, the value of the `ui` block shows;
+//   - the block reaches the host's `ui`: that layer is below `plugins`, so the
+//     sheet's other layer wins.
+const REACH_CLASS = ["gallery", "layer", "reach"].join("-");
+const REACH_SHEET = `
+@layer gallery-probe-first, ui;
+@layer gallery-probe-first { .${REACH_CLASS} { background-color: rgb(111, 112, 113); } }
+@layer ui { .${REACH_CLASS} { background-color: rgb(121, 122, 123); } }
+`;
+
 function useUiSheet() {
   useEffect(() => {
     const style = document.createElement("style");
@@ -58,6 +74,7 @@ const box = "inline-block px-3 py-2 text-xs";
 export function LayersFixture() {
   useUiSheet();
   usePluginSheet(PLUGIN_SHEET);
+  usePluginSheet(REACH_SHEET);
 
   return (
     <Section id="layers" title="Layers (probe)">
@@ -89,6 +106,24 @@ export function LayersFixture() {
           {...marks("plugin-over-style", "plugin", { "background-color": "rgb(101, 102, 103)" })}
         >
           styled part, plugin class
+        </p>
+      </Row>
+      <Row label="A block @layer ui in a plugin's stylesheet stays inside plugins">
+        <p
+          className={`${REACH_CLASS} ${box}`}
+          {...marks("plugin-ui-block-stays-in-plugins", "layer", {
+            "background-color": "rgb(121, 122, 123)",
+          })}
+        >
+          plugin sheet with a block named ui
+        </p>
+        <p
+          className={`gallery-layer-probe gallery-layer-probe-styled ${REACH_CLASS} ${box}`}
+          {...marks("plugin-ui-block-over-style", "layer", {
+            "background-color": "rgb(121, 122, 123)",
+          })}
+        >
+          styled part, plugin sheet with a block named ui
         </p>
       </Row>
       <Row label="A caller's class above ui.parts and above ui.style">
