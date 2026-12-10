@@ -99,7 +99,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             <Button
               type="button"
               variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/30"
               onClick={onRemove}
               disabled={isLoading}
             >
