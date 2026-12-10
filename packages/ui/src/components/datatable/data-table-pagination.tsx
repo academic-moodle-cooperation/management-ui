@@ -90,7 +90,7 @@ export function DataTablePagination<TData>({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            className="hidden w-8 h-8 p-0 lg:flex"
+            className="hidden w-8 h-8 p-0 has-[>svg]:px-3 lg:flex"
             onClick={
               typeof goToFirstPage === "function" ? goToFirstPage : () => table.setPageIndex(0)
             }
@@ -103,7 +103,7 @@ export function DataTablePagination<TData>({
           </Button>
           <Button
             variant="outline"
-            className="w-8 h-8 p-0"
+            className="w-8 h-8 p-0 has-[>svg]:px-3"
             onClick={
               typeof goToPreviousPage === "function" ? goToPreviousPage : () => table.previousPage()
             }
@@ -116,7 +116,7 @@ export function DataTablePagination<TData>({
           </Button>
           <Button
             variant="outline"
-            className="w-8 h-8 p-0"
+            className="w-8 h-8 p-0 has-[>svg]:px-3"
             onClick={typeof goToNextPage === "function" ? goToNextPage : () => table.nextPage()}
             disabled={canNextPage !== undefined ? !canNextPage : !table.getCanNextPage()}
           >
@@ -125,7 +125,7 @@ export function DataTablePagination<TData>({
           </Button>
           <Button
             variant="outline"
-            className="hidden w-8 h-8 p-0 lg:flex"
+            className="hidden w-8 h-8 p-0 has-[>svg]:px-3 lg:flex"
             onClick={
               typeof goToLastPage === "function"
                 ? goToLastPage
