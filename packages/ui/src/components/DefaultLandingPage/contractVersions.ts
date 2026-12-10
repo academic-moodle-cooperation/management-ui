@@ -14,6 +14,6 @@ const [apiMajor, apiMinor] = PLUGIN_API_VERSION.split(".");
 export const CONTRACT_VERSIONS = {
   manifest: "1.2",
   runtimeApi: `${apiMajor}.${apiMinor}`,
-  theme: "2.1",
+  theme: "2.2",
   config: "1.0",
 } as const;
