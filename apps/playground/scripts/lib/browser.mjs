@@ -266,6 +266,20 @@ export const STATES = ["hover", "focus-visible", "active"];
 export const pointer = { misses: 0 };
 
 /**
+ * Waits until the engine agrees that the element is under the pointer
+ * (`:hover`) or pressed (`:active`); false when it never does. For a capture,
+ * which uses the pointer without `enterState`.
+ */
+export async function inState(locator, pseudo) {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    if (await locator.evaluate((element, selector) => element.matches(selector), pseudo))
+      return true;
+    await locator.page().waitForTimeout(20);
+  }
+  return false;
+}
+
+/**
  * Runs `measure` and runs it again, at most twice, while the pointer was
  * ignored in it. An element the pointer never reaches is ignored every time;
  * the same number of misses twice in a row is therefore taken as the truth.
