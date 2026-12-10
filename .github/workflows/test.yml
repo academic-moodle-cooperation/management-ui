@@ -13,14 +13,14 @@ name: Test
 # baseline and fail the next unrelated code PR.
 on:
   push:
-    branches: [develop, "r/**"]
+    branches: [develop, "r/**", "next/**"]
     paths:
       - "**"
       - "!docs/**"
       - "!**/*.md"
       - "packages/**/etc/*.api.md"
   pull_request:
-    branches: [develop, "r/**"]
+    branches: [develop, "r/**", "next/**"]
     paths:
       - "**"
       - "!docs/**"
