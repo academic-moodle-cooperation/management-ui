@@ -1,0 +1,386 @@
+/*
+ * Button: the look.
+ *
+ * The component (`components/ui/button.tsx`) carries structure and the marks
+ * this sheet selects on:
+ *
+ *   .cn-button                 every element with the button look
+ *   .cn-button-variant-…       default, secondary, outline, ghost, destructive, link
+ *   .cn-button-size-…          default, sm, lg, icon
+ *
+ * `buttonVariants()` returns the marks, so an element that only uses
+ * `buttonVariants()` carries the look, and the marks survive `asChild`.
+ *
+ * `globals.css` imports this file into the cascade layer `ui.parts`, below
+ * every plugin stylesheet and every utility class: a class of the caller wins
+ * in every state.
+ *
+ * WHO CHANGES WHAT
+ *
+ * - A theme sets roles and shared measures on the root element. Every value
+ *   this sheet takes from a theme is `var(--role, <the default look>)`; with
+ *   no role set the button looks as it always did. The names are listed in
+ *   `../roles.json`.
+ * - A style (`ui.style`) changes what belongs to the button alone: paddings,
+ *   the gap, the underline of the link, the weight of the label. Those are
+ *   the plain declarations below.
+ *
+ * HOW THE STATES WORK
+ *
+ * Fill, text and line are each declared once, as a chain of private custom
+ * properties (`--_btn-…`, no part of any contract):
+ *
+ *   background-color: var(--_btn-bg-off, var(--_btn-bg-down, var(--_btn-bg-now)));
+ *
+ *   --_btn-bg-now    the resting value; pointer and focus assign it again
+ *   --_btn-bg-down   filled while pressed
+ *   --_btn-bg-off    filled while disabled
+ *   --_btn-line-bad  filled while invalid (the line only)
+ *
+ * A variant wires roles into `--_btn-bg`, `--_btn-bg-hover`,
+ * `--_btn-bg-pressed` and `--_btn-bg-disabled` (the same for `fg` and
+ * `line`); the state rules at the end copy them into the chain. A state whose
+ * role is not set leaves its property empty, and the chain falls through to
+ * the value the button had anyway. So the sheet knows states the button never
+ * had a look for (pressed, disabled with a colour of its own) without changing
+ * the default look, and a role can only ever change a value.
+ *
+ * The private properties are registered below as not inherited and without
+ * an initial value. An unassigned one is therefore empty on every button,
+ * also on a button inside another element with the button look, and no rule
+ * has to clear them.
+ *
+ * `color` relies on one rule of CSS: a declaration whose value is empty at
+ * computed-value time behaves as `unset`, which inherits for `color`. Ghost,
+ * outline and link wire no resting text colour and so keep the inherited one.
+ *
+ * FOCUS is a line with a distance, and a halo outside of both:
+ *
+ *   --focus-line-width (0px)   --focus-line-color   --focus-line-offset (0px)
+ *   --focus-line-offset-color (transparent)
+ *   --focus-ring-width (3px)   --focus-ring-color   --focus-ring-color-invalid
+ *
+ * The line is an `outline`, the halo is the ring shadow. With the defaults the
+ * line has no width and the halo is the ring the button always had.
+ *
+ * `box-shadow` is composed from Tailwind's shadow and ring variables, because
+ * a caller's `shadow-*` or `ring-*` class sets the same composition.
+ */
+
+/* prettier-ignore */
+@property --_btn-bg { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-bg-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-bg-pressed { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-bg-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-bg-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-bg-down { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-bg-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg-pressed { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg-down { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-fg-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-focus { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-pressed { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-invalid { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-down { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-bad { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-line-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-halo { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_btn-halo-invalid { syntax: "*"; inherits: false; }
+
+/* ------------------------------------------------- base and the chains */
+
+.cn-button {
+  --_btn-line: var(--border);
+  --_btn-line-focus: var(--ring);
+  --_btn-line-invalid: var(--invalid-border-color, var(--destructive));
+  --_btn-halo: var(--focus-ring-color, color-mix(in oklab, var(--ring) 50%, transparent));
+  --_btn-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 20%, transparent)
+  );
+
+  --_btn-bg-now: var(--_btn-bg);
+  --_btn-fg-now: var(--_btn-fg);
+  --_btn-line-now: var(--_btn-line);
+
+  background-color: var(--_btn-bg-off, var(--_btn-bg-down, var(--_btn-bg-now)));
+  color: var(--_btn-fg-off, var(--_btn-fg-down, var(--_btn-fg-now)));
+  border-color: var(
+    --_btn-line-off,
+    var(--_btn-line-bad, var(--_btn-line-down, var(--_btn-line-now)))
+  );
+
+  gap: 0.5rem;
+  border-radius: var(--control-radius, calc(var(--radius) - 2px));
+  font-size: var(--control-font-size, 0.875rem);
+  line-height: var(--control-line-height, calc(1.25 / 0.875));
+  font-weight: 500;
+  outline-style: none;
+  transition-property: all;
+  transition-timing-function: var(--default-transition-timing-function);
+  transition-duration: var(--default-transition-duration);
+}
+.cn-button:is(.dark *) {
+  --_btn-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 40%, transparent)
+  );
+}
+
+.cn-button svg:not([class*="size-"]) {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------------------------------------------------------------- size */
+
+.cn-button-size-default {
+  height: var(--control-height, 2.25rem);
+  padding-inline: 1rem;
+  padding-block: 0.5rem;
+}
+.cn-button-size-default:has(> svg) {
+  padding-inline: 0.75rem;
+}
+
+.cn-button-size-sm {
+  height: var(--control-height-sm, 2rem);
+  gap: 0.375rem;
+  padding-inline: 0.75rem;
+}
+.cn-button-size-sm:has(> svg) {
+  padding-inline: 0.625rem;
+}
+
+.cn-button-size-lg {
+  height: var(--control-height-lg, 2.5rem);
+  padding-inline: 1.5rem;
+}
+.cn-button-size-lg:has(> svg) {
+  padding-inline: 1rem;
+}
+
+.cn-button-size-icon {
+  width: var(--control-height, 2.25rem);
+  height: var(--control-height, 2.25rem);
+}
+
+/* ------------------------------------------- variant: roles into chains */
+
+:is(
+  .cn-button-variant-default,
+  .cn-button-variant-destructive,
+  .cn-button-variant-outline,
+  .cn-button-variant-secondary
+) {
+  --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+/* The primary action. */
+.cn-button-variant-default {
+  --_btn-bg: var(--action-primary-bg, var(--primary));
+  --_btn-fg: var(--action-primary-color, var(--primary-foreground));
+  --_btn-bg-hover: var(
+    --action-primary-bg-hover,
+    color-mix(in oklab, var(--_btn-bg) 90%, transparent)
+  );
+  --_btn-bg-pressed: var(--action-primary-bg-pressed, var(--action-primary-bg-hover));
+  --_btn-bg-disabled: var(--disabled-bg);
+  --_btn-fg-disabled: var(--disabled-color);
+}
+
+/* The dangerous action. Its focus halo has the colour of an invalid part. */
+.cn-button-variant-destructive {
+  --_btn-bg: var(--action-danger-bg, var(--destructive));
+  --_btn-fg: var(--action-danger-color, white);
+  --_btn-bg-hover: var(
+    --action-danger-bg-hover,
+    color-mix(in oklab, var(--_btn-bg) 90%, transparent)
+  );
+  --_btn-bg-pressed: var(--action-danger-bg-pressed, var(--action-danger-bg-hover));
+  --_btn-bg-disabled: var(--disabled-bg);
+  --_btn-fg-disabled: var(--disabled-color);
+  --_btn-halo: var(--_btn-halo-invalid);
+}
+.cn-button-variant-destructive:is(.dark *) {
+  --_btn-bg: var(--action-danger-bg, color-mix(in oklab, var(--destructive) 60%, transparent));
+  /* As before: in dark it does not change under the pointer. */
+  --_btn-bg-hover: var(--action-danger-bg-hover, var(--_btn-bg));
+}
+
+/* The secondary action: a line around a surface. */
+.cn-button-variant-outline {
+  border-style: solid;
+  border-width: var(--control-border-width, 1px);
+  --_btn-bg: var(--action-secondary-bg, var(--background));
+  --_btn-fg: var(--action-secondary-color);
+  --_btn-line: var(--action-secondary-border-color, var(--border));
+  --_btn-bg-hover: var(--action-secondary-bg-hover, var(--accent));
+  --_btn-fg-hover: var(--action-secondary-color-hover, var(--accent-foreground));
+  --_btn-line-hover: var(--action-secondary-border-color-hover);
+  --_btn-line-focus: var(--action-secondary-border-color-focus, var(--ring));
+  --_btn-bg-pressed: var(--action-secondary-bg-pressed, var(--action-secondary-bg-hover));
+  --_btn-fg-pressed: var(--action-secondary-color-hover);
+  --_btn-line-pressed: var(--action-secondary-border-color-hover);
+  --_btn-fg-disabled: var(--text-disabled);
+  --_btn-line-disabled: var(--disabled-border-color);
+}
+.cn-button-variant-outline:is(.dark *) {
+  --_btn-bg: var(--action-secondary-bg, color-mix(in oklab, var(--input) 30%, transparent));
+  --_btn-line: var(--action-secondary-border-color, var(--input));
+  --_btn-bg-hover: var(
+    --action-secondary-bg-hover,
+    color-mix(in oklab, var(--input) 50%, transparent)
+  );
+  /* As before: in dark the line keeps its colour with keyboard focus and
+     when invalid. */
+  --_btn-line-focus: var(--action-secondary-border-color-focus, var(--_btn-line));
+  --_btn-line-invalid: var(--invalid-border-color, var(--_btn-line));
+}
+
+/* The neutral filled action (the variant "secondary"). */
+.cn-button-variant-secondary {
+  --_btn-bg: var(--action-neutral-bg, var(--secondary));
+  --_btn-fg: var(--action-neutral-color, var(--secondary-foreground));
+  --_btn-bg-hover: var(
+    --action-neutral-bg-hover,
+    color-mix(in oklab, var(--_btn-bg) 80%, transparent)
+  );
+  --_btn-bg-pressed: var(--action-neutral-bg-pressed, var(--action-neutral-bg-hover));
+  --_btn-bg-disabled: var(--disabled-bg);
+  --_btn-fg-disabled: var(--disabled-color);
+}
+
+/* The tertiary action: no box at rest. */
+.cn-button-variant-ghost {
+  --_btn-fg: var(--action-tertiary-color);
+  --_btn-bg-hover: var(--action-tertiary-bg-hover, var(--accent));
+  --_btn-fg-hover: var(--action-tertiary-color-hover, var(--accent-foreground));
+  --_btn-bg-pressed: var(--action-tertiary-bg-pressed, var(--action-tertiary-bg-hover));
+  --_btn-fg-pressed: var(--action-tertiary-color-hover);
+  --_btn-fg-disabled: var(--text-disabled);
+}
+.cn-button-variant-ghost:is(.dark *) {
+  --_btn-bg-hover: var(
+    --action-tertiary-bg-hover,
+    color-mix(in oklab, var(--accent) 50%, transparent)
+  );
+}
+
+/* A link with the behaviour of a button. The underline is a shape: a style
+   changes it, not a theme. */
+.cn-button-variant-link {
+  --_btn-fg: var(--text-link, var(--primary));
+  --_btn-fg-hover: var(--text-link-hover);
+  --_btn-fg-pressed: var(--text-link-hover);
+  --_btn-fg-disabled: var(--text-disabled);
+  text-underline-offset: 4px;
+}
+
+/* The calendar's day cell takes the ghost look from `buttonVariants()` but is
+   no action: it reads the design tokens and no action role. It does follow
+   the focus roles. This block moves to the calendar's sheet with the calendar. */
+[data-slot="calendar-day-button"] {
+  --_btn-fg: initial;
+  --_btn-bg-hover: var(--accent);
+  --_btn-fg-hover: var(--accent-foreground);
+  --_btn-bg-pressed: initial;
+  --_btn-fg-pressed: initial;
+  --_btn-fg-disabled: initial;
+}
+[data-slot="calendar-day-button"]:is(.dark *) {
+  --_btn-bg-hover: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+
+/* -------------------------------------------------------------- states */
+
+/* Order: pointer, keyboard focus, pressed, invalid, disabled. The chains in
+   the base rule decide which value shows; these rules only fill them. */
+
+@media (hover: hover) {
+  .cn-button:hover {
+    --_btn-bg-now: var(--_btn-bg-hover, var(--_btn-bg));
+    --_btn-fg-now: var(--_btn-fg-hover, var(--_btn-fg));
+    --_btn-line-now: var(--_btn-line-hover, var(--_btn-line));
+  }
+  .cn-button-variant-link:hover {
+    text-decoration-line: underline;
+  }
+}
+
+.cn-button:focus-visible {
+  --_btn-line-now: var(--_btn-line-focus);
+  outline-style: solid;
+  outline-width: var(--focus-line-width, 0px);
+  outline-color: var(--focus-line-color, var(--ring));
+  outline-offset: var(--focus-line-offset, 0px);
+  --tw-ring-color: var(--_btn-halo);
+  /* Line and distance are Tailwind's "ring offset": the halo, and a ring a
+     caller adds with `ring-*`, start outside of them. */
+  --tw-ring-offset-width: calc(var(--focus-line-offset, 0px) + var(--focus-line-width, 0px));
+  --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+    var(--focus-line-offset-color, transparent);
+  --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+    calc(var(--focus-ring-width, 3px) + var(--tw-ring-offset-width))
+    var(--tw-ring-color, currentcolor);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+/* Pressed: the role for it, else the hover role, else nothing changes. */
+.cn-button:active {
+  --_btn-bg-down: var(--_btn-bg-pressed);
+  --_btn-fg-down: var(--_btn-fg-pressed);
+  --_btn-line-down: var(--_btn-line-pressed);
+}
+
+.cn-button[aria-invalid="true"] {
+  --_btn-line-bad: var(--_btn-line-invalid);
+  --_btn-halo: var(--_btn-halo-invalid);
+  --tw-ring-color: var(--_btn-halo);
+}
+
+/* Disabled: the fade as before, and a colour of its own where a role says so. */
+.cn-button:disabled {
+  --_btn-bg-off: var(--_btn-bg-disabled);
+  --_btn-fg-off: var(--_btn-fg-disabled);
+  --_btn-line-off: var(--_btn-line-disabled);
+  opacity: var(--control-opacity-disabled, 0.5);
+}
