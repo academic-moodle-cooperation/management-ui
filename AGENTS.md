@@ -142,6 +142,9 @@ describe("my-plugin plugin contract", () => {
 
   it("has i18n key parity across shipped locales", () =>
     harness.expectI18nKeyParity());
+
+  it("ships no Tailwind preflight in its stylesheets", () =>
+    harness.expectNoPreflight());
 });
 ```
 
@@ -193,7 +196,7 @@ Reading another plugin's slice (e.g. `useAppConfig().config.plugins["other-plugi
 
 ## Theme — CSS variables only
 
-No hex colors, no hardcoded font names, no raw spacing values in plugin code. Use the semantic tokens listed in [`docs/extend/styling.md`](docs/extend/styling.md). Org-specific theming lives in a theme plugin (`.local-plugins/<org>-theme/`), not inline in feature plugins.
+No hex colors, no hardcoded font names, no raw spacing values in plugin code. Use the semantic tokens listed in [`docs/extend/styling.md`](docs/extend/styling.md). A plugin's stylesheet ships no Tailwind preflight (`@import "tailwindcss/theme"` and `tailwindcss/utilities` only, never `@import "tailwindcss"` or `@oc-mui/ui/globals.css`): the host loads it above the look of the base components, and the contract test's `expectNoPreflight` fails otherwise. Org-specific theming lives in a theme plugin (`.local-plugins/<org>-theme/`), not inline in feature plugins.
 
 ## i18n
 
@@ -222,7 +225,7 @@ CI rejects PRs that change a versioned package without a changeset (`.github/wor
 
 ## Pre-push gate — `pnpm verify`
 
-This is the canonical command. It runs lint + type-check + build + unit tests + contract tests + api-check, then `codegen:check` (regenerates the GraphQL output from the committed schema and fails on any diff, plus the consumer-perspective type check over `dist-types`), then `test:docs` (the VitePress build, which fails on any dead internal link), then the Playwright E2E suite (incl. smoke) — the same order CI does. If `pnpm verify` is green locally, CI will be too — modulo network-dependent E2E flakes (caught by retries).
+This is the canonical command. It runs lint + type-check + build + unit tests + contract tests + api-check, then `codegen:check` (regenerates the GraphQL output from the committed schema and fails on any diff, plus the consumer-perspective type check over `dist-types`), then `check:styles` (the static rules for the look of the base components: private names, state chains, the role contract against the stylesheets, theme files as lists of values, the generated roles page), then `test:docs` (the VitePress build, which fails on any dead internal link), then `check:roles` (builds the component gallery and measures in Chromium that every role and shared measure of the role contract shows where the contract says), then the Playwright E2E suite (incl. smoke) — the same order CI does. If `pnpm verify` is green locally, CI will be too — modulo network-dependent E2E flakes (caught by retries).
 
 If you only want a fast inner loop while iterating on one plugin:
 
@@ -242,6 +245,7 @@ If you only want a fast inner loop while iterating on one plugin:
 | Versioning rules + changeset workflow | [`docs/contribute/release.md`](docs/contribute/release.md); walkthrough in [`docs/contribute/first-pr.md`](docs/contribute/first-pr.md#4-add-a-changeset) |
 | Config layer model + reader API | [`docs/reference/configuration.md`](docs/reference/configuration.md) |
 | Theme tokens + CSS rules | [`docs/extend/styling.md`](docs/extend/styling.md) |
+| Where a base component's look lives, roles, styles | [`docs/contribute/component-look.md`](docs/contribute/component-look.md); the role list is [`docs/reference/roles.md`](docs/reference/roles.md), generated from `packages/ui/src/styles/roles.json` |
 | Why the architecture is the way it is | [`docs/reference/decisions/`](docs/reference/decisions/) |
 | What's deferred / waiting on upstream / open decisions | [`docs/reference/open-followups.md`](docs/reference/open-followups.md) |
 

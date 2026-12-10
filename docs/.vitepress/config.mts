@@ -201,6 +201,7 @@ function sidebar() {
       [
         { text: "Full local setup", link: "/contribute/local-backend" },
         { text: "Testing", link: "/contribute/testing" },
+        { text: "The look of a component", link: "/contribute/component-look" },
         { text: "Proving the look is unchanged", link: "/contribute/visual-proof" },
         { text: "CI", link: "/contribute/ci" },
         { text: "Releases", link: "/contribute/release" },
@@ -225,6 +226,7 @@ function sidebar() {
           { text: "Architecture", link: "/reference/architecture" },
           { text: "Contracts", link: "/reference/contracts" },
           { text: "Configuration model", link: "/reference/configuration" },
+          { text: "Roles and shared measures", link: "/reference/roles" },
         ],
       },
       {

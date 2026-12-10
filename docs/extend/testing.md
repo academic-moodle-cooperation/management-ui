@@ -18,8 +18,9 @@ The harness boots a minimal `PluginManager`, runs your plugin's `initialize()` a
 - Every extension point declared in `plugin.json`'s `extensionPoints` array is actually populated.
 - Activation produces no `console.error` or `console.warn`.
 - All declared i18n locales have matching key sets.
+- No stylesheet of the plugin ships Tailwind's preflight reset. The host loads your stylesheet above the look of the base components, so a reset in it would wipe that look; see [Styling → Load order](styling.md#load-order) for the two imports a plugin needs.
 
-The scaffolded test adds a fifth assertion of its own (not a harness check): the plugin must be the module's **default export**, because the remote loader registers via `module.default`.
+The scaffolded test adds a sixth assertion of its own (not a harness check): the plugin must be the module's **default export**, because the remote loader registers via `module.default`.
 
 Drift between `plugin.json` and `initialize()` is caught here — the most common failure mode.
 

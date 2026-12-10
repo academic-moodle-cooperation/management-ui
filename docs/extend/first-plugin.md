@@ -71,10 +71,10 @@ Expected output ends with:
 
 ```
 Test Files  1 passed (1)
-     Tests  5 passed (5)
+     Tests  6 passed (6)
 ```
 
-Green out of the box, checking: the plugin activates, every `extensionPoints` entry in `plugin.json` is populated, there's a `default` export (this assertion is written into the scaffolded test itself — the harness doesn't check it), no console errors, and i18n key parity (a no-op until you ship `locales/`).
+Green out of the box, checking: the plugin activates, every `extensionPoints` entry in `plugin.json` is populated, there's a `default` export (this assertion is written into the scaffolded test itself — the harness doesn't check it), no console errors, i18n key parity (a no-op until you ship `locales/`), and no Tailwind preflight in a stylesheet of the plugin (a no-op until you ship one).
 
 ## Next
 

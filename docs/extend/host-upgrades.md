@@ -34,7 +34,7 @@ What a break in each contract looks like:
 | --- | --- | --- |
 | **Manifest** | A required `plugin.json` field changed shape or was renamed; `validatePluginMetadata`, which your contract test runs on the manifest, rejects a non-conforming one | Update `plugin.json` to the new schema ([`plugin.schema.json`](../../packages/plugin-system/src/schemas/plugin.schema.json)) |
 | **Runtime API** | What `createPlugin`'s `initialize` receives, or what extension points accept, changed | Follow the changelog's migration steps; the loader rejects mismatched majors at boot |
-| **Theme** | A token was removed or renamed (additions are guaranteed minor) | Update your plugin CSS to the new tokens |
+| **Theme** | A token was removed or renamed (additions are guaranteed minor), or the look of a base component moved into the `ui` cascade layer (3.0: the button) | Update your plugin CSS to the new tokens. For a moved component: a class you pass now wins in every state, so add back a state you relied on (`hover:bg-accent`); select on its marks (`.cn-button…`), not on utility classes; make sure your stylesheet ships no Tailwind preflight and add `expectNoPreflight()` to your contract test. See [Styling → The `ui` layer](styling.md#the-ui-layer) |
 | **Config** | The reader API or the `AppConfig` shape changed | Update your plugin's Zod schema; validation catches mismatches |
 
 ## Rolling back a package release

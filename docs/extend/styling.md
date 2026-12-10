@@ -118,7 +118,7 @@ Defined in [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/g
 Remote/JAR plugin CSS is loaded into the **`plugins` cascade layer**, which the host declares *between* Tailwind's `base` and `utilities` layers (in `@oc-mui/ui`'s `globals.css`: `theme, base, ui, plugins, components, utilities`). Two consequences:
 
 - **Your utilities beat the host's preflight reset.** Tailwind's `base` layer zeroes every margin and padding and makes `h1` inherit its font size. Because `plugins` sits above `base`, your `mt-10`, `sm:py-40` or `sm:text-6xl` apply even on a deployment whose host build never generated those classes.
-- **The host's utilities beat yours where class names collide.** Your build is a *complete* Tailwind sheet, and the host's DOM uses the same class names. If `plugins` sat above `utilities`, your plain `.hidden` would beat the host's `md:block` on the sidebar wrapper and the sidebar would disappear. Host chrome must never depend on what a plugin ships, so `utilities` stays on top.
+- **The host's utilities beat yours where class names collide.** Your build carries utilities of its own, and the host's DOM uses the same class names. If `plugins` sat above `utilities`, your plain `.hidden` would beat the host's `md:block` on the sidebar wrapper and the sidebar would disappear. Host chrome must never depend on what a plugin ships, so `utilities` stays on top.
 
 The price of the second rule shows up only on your own DOM, and only when a responsive variant that *only your sheet* generated competes with a base utility the host also has — `text-4xl sm:text-6xl` renders at 4xl when the host ships `.text-4xl` but not `.sm:text-6xl`. Layers beat specificity, so a more specific selector in your sheet does not help. Escalate with Tailwind's important modifier instead:
 
@@ -137,11 +137,28 @@ Below `plugins` sits the layer `ui`. It is reserved for `@oc-mui/ui`: the look o
 | `ui.parts` | one stylesheet per base component |
 | `ui.style` | an optional style that reshapes single components, and therefore beats `ui.parts` |
 
-Because `ui` is below `plugins` and `utilities`, a rule of your plugin's stylesheet and a utility class you pass to a component both beat the component's own look, in every state and without `!important`. Because it is above `base`, the host's preflight reset does not reach a component. A plugin stylesheet that ships Tailwind's preflight is another matter: it sits in `plugins`, above `ui`, and would reset the components. Import only `theme` and `utilities`, as shown below.
+Because `ui` is below `plugins` and `utilities`, a rule of your plugin's stylesheet and a utility class you pass to a component both beat the component's own look, in every state and without `!important`. Because it is above `base`, the host's preflight reset does not reach a component.
+
+The components move into `ui` one at a time; `Button` (and `buttonVariants()`) is the first. For a moved component two things change for you:
+
+- **A class you pass wins in every state.** `<Button className="bg-card">` used to keep the button's own fill under the pointer, because the button's `hover:` utility and your class were equals in the same layer. Now your class holds under the pointer, with focus and while pressed. If you want the state back, say so: `hover:bg-accent`.
+- **Its look is no longer a set of utility classes.** A selector that aimed at one of them (`.bg-primary`, `[class*="rounded-md"]`) stops matching. Select on the component's marks instead (`.cn-button`, `.cn-button-variant-outline`).
+
+### No preflight in a plugin stylesheet
+
+Your stylesheet sits in `plugins`, above `ui`. If it ships Tailwind's preflight reset (`* { border: 0 solid; padding: 0 }`, `button { background-color: transparent }`), that reset beats the look of every moved component, on every screen of the host. Three ways the reset gets into a stylesheet, none of which a plugin needs:
+
+| In your CSS entry | Why it is wrong |
+|---|---|
+| `@import "tailwindcss";` | The whole framework, preflight included |
+| `@import "tailwindcss/preflight";` or `@tailwind base;` | The reset itself |
+| `@import "@oc-mui/ui/globals.css";` | The host's complete stylesheet: preflight, and a second copy of every component stylesheet inside `plugins` |
+
+Import `tailwindcss/theme` and `tailwindcss/utilities` only, as in the entry point shown below. The contract test checks it: `harness.expectNoPreflight()` reads every stylesheet of your plugin, sources and build output ([Testing a plugin](testing.md)).
 
 A plugin cannot write into `ui`. The loader nests a plugin's stylesheet inside `plugins` as a whole, so a `@layer ui { … }` block in it creates a layer of that name *inside* `plugins` and does not reach the host's `ui` layer. This is measured, not only read from the specification: the gallery's layer probe loads such a sheet the way the loader does, and in Chromium, Firefox and WebKit the block behaves like any other layer of the plugin's own sheet. Its rules therefore sit above every component's look, the same as the rest of your sheet, and they are still below the host's `utilities`. Do not use the name: it reads as if it did something it does not.
 
-The layer is declared today and still empty: no base component has moved yet. A component whose look still sits in utility classes behaves as before.
+Only the button has moved so far. A component whose look still sits in utility classes behaves as before.
 
 > **Why the order matters more than it looks.** Several complete Tailwind builds
 > reach the page — the `@oc-mui/ui` stylesheet ships one scanning `packages/ui`,
@@ -257,6 +274,37 @@ Beyond the typeface, `--radius`/`--shadow-*`/`--spacing-*` give a theme its char
 >
 > Theme CSS **must be served as a raw `text/css` static file**. A `.css` under a *source* dir (e.g. `plugins/themes/`) is returned by Vite as a JS module (dev) or the SPA `index.html` fallback (build), so a `<link rel="stylesheet">` "loads" it (200) but applies nothing. That's why shipped themes live under `public/`. The default baseline (`apps/shell/src/themes/default.css`) is the one exception — it's `import`ed directly by the shell, not loaded by name.
 
+## Roles
+
+Design tokens (`--primary`, `--border`, `--radius`) reach every component at once. A **role** reaches one meaning: the fill of the primary action, the line of an invalid field, the colour of the focus line. A **shared measure** is a size the design states once and several components read, such as the height of a control. A theme sets them exactly like tokens, on the root element and again inside `.dark`:
+
+```css
+/* <theme>.css */
+:root {
+  --primary: oklch(0.45 0.15 250);
+  --action-primary-bg-hover: oklch(0.38 0.15 250); /* instead of the fill at 90% */
+  --action-secondary-border-color: oklch(0.45 0.15 250);
+  --control-height: 2.5rem;
+  --focus-line-width: 2px; /* a focus line … */
+  --focus-line-offset: 2px; /* … with a gap … */
+  --focus-ring-width: 0px; /* … and no halo */
+}
+
+.dark {
+  --action-primary-bg-hover: oklch(0.72 0.14 250);
+  --action-secondary-border-color: oklch(0.65 0.18 250);
+}
+```
+
+A role that is not set costs nothing: the component shows its default look, which is derived from the tokens. A theme that sets tokens only keeps working unchanged.
+
+- The names are listed in [Roles and shared measures](../reference/roles.md), generated from [`roles.json`](../../packages/ui/src/styles/roles.json). Only components whose look has moved into the `ui` layer read roles; today that is the button.
+- **The list is not stable yet.** Names can change until the major version of `@oc-mui/ui` that completes the move. Until then, treat a role in a theme as something to re-check on an upgrade.
+- A colour set on the root with a literal value applies in dark mode too, and replaces the component's own dark default. Set it again inside `.dark`.
+- **A theme is a list of values**: custom properties on `:root` and inside `.dark`, plus `@font-face` for fonts it ships. No selectors, no other properties. A rule in a theme file is unlayered and would beat every component and every class a caller passes. `pnpm check:styles` checks the bundled themes for it.
+
+What belongs to the shape of one component (a square corner, a denser padding, an underline) is not a role. It is a **style**, a short stylesheet in the layer `ui.style`; see [The look of a component](../contribute/component-look.md#worked-example-write-a-style).
+
 ## Review checklist
 
 - [ ] No hardcoded colors, fonts, or sizes.
@@ -269,15 +317,17 @@ Beyond the typeface, `--radius`/`--shadow-*`/`--spacing-*` give a theme its char
 
 ## Consuming `@oc-mui/ui` outside the monorepo
 
-A plugin built in its own repo — installing `@oc-mui/ui` from the registry rather than via the workspace — gets working styling from a single import in its Tailwind entry:
+A page built outside this repository that renders `@oc-mui/ui` components by itself — a standalone app, or the development page of a plugin built in its own repo — gets working styling from a single import in its Tailwind entry:
 
 ```css
-/* your-plugin/src/app.css */
+/* your-app/src/app.css */
 @import "@oc-mui/ui/globals.css";
 ```
 
 That one line pulls in Tailwind, the `tailwindcss-animate` plugin, the design tokens, the Geist fonts (bundled as `@font-face` `woff2` files inside `@oc-mui/ui` — not an external web font, so the "no external web fonts" rule above is intact), and a scan of `@oc-mui/ui`'s own compiled classes — so the components you render are styled. Tailwind v4 additionally auto-scans your plugin's own project, so the utility classes in your markup are generated too; only content sources Tailwind can't auto-detect need an explicit `@source`. Override tokens exactly as in-repo (see [Overrides](#overrides)) — your theme CSS sets the same `--*` variables.
 
+> **Not for the stylesheet a plugin ships.** This import is the host's complete stylesheet, preflight and component stylesheets included. The stylesheet the host loads from your plugin must not contain it; use the entry point under [Load order](#load-order) for that one ([No preflight in a plugin stylesheet](#no-preflight-in-a-plugin-stylesheet)).
+>
 > The host application (the shell) declares the *app's* content sources in its own entry, [`apps/shell/src/app.css`](../../apps/shell/src/app.css), not in `globals.css` — which is why the shared stylesheet stays free of monorepo-specific paths and works unchanged for external consumers.
 
 ## See also

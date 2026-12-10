@@ -32,11 +32,11 @@ lint-types
 
 | Job | What it does |
 |-----|--------------|
-| `lint-types` | `pnpm install`, builds packages, runs `pnpm lint`, runs `pnpm check-types`. |
+| `lint-types` | `pnpm install`, builds packages, runs `pnpm lint`, `pnpm check-types`, `pnpm codegen:check` and `pnpm check:styles` (the static rules for component stylesheets, the role contract and theme files). |
 | `unit` | `pnpm test`. Uploads coverage to Codecov. |
 | `contract` | `pnpm test:contract` across every plugin. |
 | `api-check` | `pnpm api-check:ci`. Fails the PR if any `packages/<pkg>/etc/<pkg>.api.md` snapshot differs from the regenerated output. |
-| `e2e` | `pnpm test:e2e` — the Playwright suite against the shell with a mocked backend. Uploads `playwright-report` on failure. |
+| `e2e` | `pnpm check:roles` — the role contract measured on the component gallery in Chromium — then `pnpm test:e2e` — the Playwright suite against the shell with a mocked backend. Uploads `playwright-report` on failure. |
 
 One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: locally Playwright runs against the shell's Vite **dev server**, in CI against **`vite preview` serving the production build** (see [`playwright.config.ts`](../../playwright.config.ts) and [`testing.md` → Local vs. CI](./testing.md#local-vs-ci-the-web-server-differs)). Reproduce a CI-only failure with `pnpm --filter shell preview`.
 
@@ -48,11 +48,11 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 
 | Failed job | Local command |
 |------------|---------------|
-| `lint-types` | `pnpm lint` and/or `pnpm check-types` |
+| `lint-types` | `pnpm lint`, `pnpm check-types`, `pnpm codegen:check` and/or `pnpm check:styles` |
 | `unit` | `pnpm test` |
 | `contract` | `pnpm test:contract` |
 | `api-check` | `pnpm api-check` — inspect `git diff packages/*/etc/*.api.md` |
-| `e2e` | `pnpm test:e2e` |
+| `e2e` | `pnpm check:roles` and/or `pnpm test:e2e` |
 | `Changeset` | `pnpm changeset:status` |
 
 ## API-check failures specifically
