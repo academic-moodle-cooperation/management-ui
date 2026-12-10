@@ -2,7 +2,7 @@ name: Changeset
 
 on:
   pull_request:
-    branches: [develop, "r/**"]
+    branches: [develop, "r/**", "next/**"]
 
 jobs:
   changeset-present:
