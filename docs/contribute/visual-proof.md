@@ -26,7 +26,7 @@ Five measurements are taken from the gallery:
 | Computed values | `dump-computed.mjs` | Every computed property of every element, at rest and in each state. Covers what a picture cannot show: a transition, a cursor, a value hidden behind another one |
 | Caller wins | `check-caller-wins.mjs` | Whether a class passed to a component beats the component's own look, in every state |
 | Roles | `check-roles.mjs` | Whether every role and shared measure of [`roles.json`](../../packages/ui/src/styles/roles.json) shows where the contract says, when it is set alone, and that nothing else moves ([The look of a component](component-look.md)). Measured on the branch only: the contract is the branch's |
-| Shell pages | `playwright.shell-pages.config.ts` | Five screens of the real application against a mocked backend, light and dark: the four of the documentation screenshots and the default landing page |
+| Shell pages | `playwright.shell-pages.config.ts` | Five screens of the real application against a mocked backend, light and dark: the four of the documentation screenshots and the default landing page with each of its three tabs |
 
 All scripts live in [`apps/playground/scripts/`](../../apps/playground/scripts/); each one documents its options at the top of the file.
 

@@ -7,7 +7,7 @@ import { defineConfig, devices } from "@playwright/test";
  * light and once for dark, and compares two runs with `compare.mjs`.
  *
  * It reuses the spec of the documentation-screenshot tier
- * (`tests/docs-screenshots/`): the same four screens, plus the landing page, against the same mocked
+ * (`tests/docs-screenshots/`): the same four screens, plus the landing page with its three tabs, against the same mocked
  * backend. Three environment variables, all set by `measure.mjs`, make that
  * spec write somewhere else and in another colour scheme:
  *

@@ -280,6 +280,17 @@ for (const scheme of SCHEMES) {
         await expect(page.getByRole("tab").first()).toBeVisible({ timeout: 15_000 });
         await settle(page);
         await capture(page, `landing-${scheme}`);
+
+        // The other two audiences. Each tab has a layout of its own.
+        for (const tab of ["Operations", "Developers"]) {
+          await page.getByRole("tab", { name: tab }).click();
+          await expect(page.getByRole("tab", { name: tab })).toHaveAttribute(
+            "aria-selected",
+            "true",
+          );
+          await settle(page);
+          await capture(page, `landing-${tab.toLowerCase()}-${scheme}`);
+        }
       });
     }
   });
