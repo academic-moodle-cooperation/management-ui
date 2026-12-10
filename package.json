@@ -53,6 +53,8 @@
     "docs:ownership": "node scripts/docs-ownership-check.mjs",
     "docs:symbol-drift": "node scripts/docs-symbol-drift.mjs",
     "docs:screenshots": "playwright test --config=playwright.docs.config.ts",
+    "gallery:measure": "node apps/playground/scripts/measure.mjs",
+    "gallery:compare": "node apps/playground/scripts/compare.mjs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "codegen:check": "pnpm --filter @oc-mui/query schema:validate && pnpm --filter @oc-mui/query codegen && git diff --exit-code -- packages/query/src/gql-generated.ts packages/query/src/schema-input-fields.generated.ts && pnpm --filter @oc-mui/query test:consumer-types",

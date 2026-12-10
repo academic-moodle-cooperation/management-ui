@@ -16,6 +16,7 @@ Two pages, in this order:
 
 - [Full local setup](./local-backend.md) — a local Opencast with the backend bundles deployed.
 - [Testing](./testing.md) — the test tiers and how to run each one.
+- [Proving the look is unchanged](./visual-proof.md) — the component gallery and the measurements a change to a base component brings.
 - [CI](./ci.md) — what runs on your pull request and what makes it fail.
 - [Releases](./release.md) — how a version reaches npm, and which branch a fix targets.
 - [Adding a package or app](./extending-the-workspace.md) — the rarer case of a new top-level workspace member.

@@ -32,7 +32,12 @@ import type { Page } from "@playwright/test";
  * organization name.
  */
 
-const OUT_DIR = resolve(__dirname, "../../docs/public/screenshots");
+// `SHELL_PAGES_OUT` sends the captures somewhere else: the visual proof
+// (`playwright.shell-pages.config.ts`) reuses this spec and must not touch the
+// committed documentation images.
+const OUT_DIR = resolve(
+  process.env["SHELL_PAGES_OUT"] ?? resolve(__dirname, "../../docs/public/screenshots"),
+);
 const REPO_ROOT = resolve(__dirname, "../..");
 
 /** Product version, from the canonical VERSION file at the repo root. */
@@ -201,7 +206,9 @@ async function capture(page: Page, name: string): Promise<void> {
  * one-word change once VitePress supports it (docs/use/*.md would then need
  * the second `<img>` per screenshot).
  */
-const SCHEMES = ["light"] as const;
+const SCHEMES: readonly ("light" | "dark")[] =
+  // The visual proof asks for one scheme per run, dark included.
+  process.env["SHELL_PAGES_SCHEME"] === "dark" ? ["dark"] : ["light"];
 
 for (const scheme of SCHEMES) {
   test.describe(`${scheme}`, () => {

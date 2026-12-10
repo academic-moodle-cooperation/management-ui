@@ -201,6 +201,7 @@ function sidebar() {
       [
         { text: "Full local setup", link: "/contribute/local-backend" },
         { text: "Testing", link: "/contribute/testing" },
+        { text: "Proving the look is unchanged", link: "/contribute/visual-proof" },
         { text: "CI", link: "/contribute/ci" },
         { text: "Releases", link: "/contribute/release" },
         { text: "Adding a package or app", link: "/contribute/extending-the-workspace" },
