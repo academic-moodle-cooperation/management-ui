@@ -3,7 +3,7 @@
  * Checks the rule "a class from a caller wins": for every element of the
  * fixtures that somebody passed a class to (`data-who="caller"` for a class of
  * the host build, `data-who="plugin"` for a class that only a plugin
- * stylesheet has), it reads the properties that class asked for (`data-want`)
+ * stylesheet has, `data-who="layer"` for a rule of the layer probe), it reads the properties that class asked for (`data-want`)
  * at rest, under the pointer, with keyboard focus and while pressed, in light
  * and dark, and reports whether the caller got them.
  *
@@ -11,7 +11,7 @@
  *   node apps/playground/scripts/check-caller-wins.mjs --diff before.json after.json
  *
  * Options: --url, --out, --engine, --profile, --theme, --style, --modes;
- * --only (default: the three fixtures `precedence,sidebar-states,menu-entries`).
+ * --only (default: the four fixtures `precedence,sidebar-states,menu-entries,layers`).
  *
  *   --strict  Exit with 1 when any caller loses. Without it the script only
  *             reports: as long as base components carry their look in utility
@@ -46,7 +46,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     ...COMMON_OPTIONS,
-    only: { type: "string", default: "precedence,sidebar-states,menu-entries" },
+    only: { type: "string", default: "precedence,sidebar-states,menu-entries,layers" },
     out: { type: "string" },
     strict: { type: "boolean", default: false },
     diff: { type: "boolean", default: false },
@@ -78,19 +78,19 @@ const normalize = (value) => value.replace(/\s+/g, " ").trim();
 
 const { browser, page, version } = await launch(values);
 const index = await readIndex(page, values.url);
-const views = listViews(index, { only: values.only, profile: values.profile }).filter(
-  (view) => !view.open,
-);
+const views = listViews(index, {
+  only: values.only,
+  profile: values.profile,
+  probes: true,
+}).filter((view) => !view.open);
 
 const readCases = () =>
-  [...document.querySelectorAll('[data-who="caller"], [data-who="plugin"]')].map(
-    (element, position) => ({
-      position,
-      id: element.getAttribute("data-case"),
-      who: element.getAttribute("data-who"),
-      want: JSON.parse(element.getAttribute("data-want") ?? "{}"),
-    }),
-  );
+  [...document.querySelectorAll('[data-who]:not([data-who="none"])')].map((element, position) => ({
+    position,
+    id: element.getAttribute("data-case"),
+    who: element.getAttribute("data-who"),
+    want: JSON.parse(element.getAttribute("data-want") ?? "{}"),
+  }));
 const readWanted = (element, properties) => {
   const style = getComputedStyle(element);
   return Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)]));
@@ -120,7 +120,7 @@ async function checkView(mode, view) {
     const cases = await page.evaluate(readCases);
     if (!cases.length) return;
     await installShield(page);
-    const locator = page.locator('[data-who="caller"], [data-who="plugin"]');
+    const locator = page.locator('[data-who]:not([data-who="none"])');
 
     for (const state of ["rest", ...STATES]) {
       if (state === "focus-visible") await startKeyboardFocus(page);

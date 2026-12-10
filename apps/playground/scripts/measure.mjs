@@ -126,7 +126,9 @@ try {
         filter: (file) => !NOT_COPIED.has(path.basename(file)),
       });
     }
-    await must("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], { cwd: tree });
+    // Not frozen: the gallery copied over the checkout may depend on a
+    // workspace package the lockfile of that commit does not list for it.
+    await must("pnpm", ["install", "--no-frozen-lockfile", "--prefer-offline"], { cwd: tree });
   }
 
   // The packages the playground uses, then the playground itself. Its own

@@ -115,7 +115,7 @@ Defined in [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/g
 
 ## Load order
 
-Remote/JAR plugin CSS is loaded into the **`plugins` cascade layer**, which the host declares *between* Tailwind's `base` and `utilities` layers (in `@oc-mui/ui`'s `globals.css`: `theme, base, plugins, components, utilities`). Two consequences:
+Remote/JAR plugin CSS is loaded into the **`plugins` cascade layer**, which the host declares *between* Tailwind's `base` and `utilities` layers (in `@oc-mui/ui`'s `globals.css`: `theme, base, ui, plugins, components, utilities`). Two consequences:
 
 - **Your utilities beat the host's preflight reset.** Tailwind's `base` layer zeroes every margin and padding and makes `h1` inherit its font size. Because `plugins` sits above `base`, your `mt-10`, `sm:py-40` or `sm:text-6xl` apply even on a deployment whose host build never generated those classes.
 - **The host's utilities beat yours where class names collide.** Your build is a *complete* Tailwind sheet, and the host's DOM uses the same class names. If `plugins` sat above `utilities`, your plain `.hidden` would beat the host's `md:block` on the sidebar wrapper and the sidebar would disappear. Host chrome must never depend on what a plugin ships, so `utilities` stays on top.
@@ -127,6 +127,21 @@ The price of the second rule shows up only on your own DOM, and only when a resp
 ```
 
 An `!important` declaration inverts the layer order, and it only ever matches your own class names, so it cannot reach host chrome. Use it for the handful of responsive variants that matter, not as a default.
+
+### The `ui` layer
+
+Below `plugins` sits the layer `ui`. It is reserved for `@oc-mui/ui`: the look of a base component lives there once that look is a stylesheet ([ADR-004](../reference/decisions/004-component-look-as-role-stylesheet.md)). It has two parts, in this order:
+
+| Layer | Holds |
+| --- | --- |
+| `ui.parts` | one stylesheet per base component |
+| `ui.style` | an optional style that reshapes single components, and therefore beats `ui.parts` |
+
+Because `ui` is below `plugins` and `utilities`, a rule of your plugin's stylesheet and a utility class you pass to a component both beat the component's own look, in every state and without `!important`. Because it is above `base`, the host's preflight reset does not reach a component. A plugin stylesheet that ships Tailwind's preflight is another matter: it sits in `plugins`, above `ui`, and would reset the components. Import only `theme` and `utilities`, as shown below.
+
+A plugin cannot write into `ui`. The loader nests a plugin's stylesheet inside `plugins` as a whole, so a `@layer ui { … }` block in it creates a layer of that name *inside* `plugins` and does not reach the host's `ui` layer. This is measured, not only read from the specification: the gallery's layer probe loads such a sheet the way the loader does, and in Chromium, Firefox and WebKit the block behaves like any other layer of the plugin's own sheet. Its rules therefore sit above every component's look, the same as the rest of your sheet, and they are still below the host's `utilities`. Do not use the name: it reads as if it did something it does not.
+
+The layer is declared today and still empty: no base component has moved yet. A component whose look still sits in utility classes behaves as before.
 
 > **Why the order matters more than it looks.** Several complete Tailwind builds
 > reach the page — the `@oc-mui/ui` stylesheet ships one scanning `packages/ui`,
@@ -149,7 +164,7 @@ An `!important` declaration inverts the layer order, and it only ever matches yo
 > can rewrite the `@layer` statement. The host ships no PostCSS config for that
 > reason (`@oc-mui/ui/postcss.config` is a deprecated no-op).
 
-The implied entry point for plugin CSS (the layer names match the host's declaration in [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/globals.css)). Note that the loader nests your whole sheet inside the host's `plugins` layer, so a `@layer` statement in your sheet only orders rules *within* your sheet; it cannot move your rules relative to the host's layers:
+The implied entry point for plugin CSS (the layer names are the host's, declared in [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/globals.css), without `ui`, which is reserved for `@oc-mui/ui`). Note that the loader nests your whole sheet inside the host's `plugins` layer, so a `@layer` statement in your sheet only orders rules *within* your sheet; it cannot move your rules relative to the host's layers:
 
 ```css
 @layer theme, base, plugins, components, utilities;

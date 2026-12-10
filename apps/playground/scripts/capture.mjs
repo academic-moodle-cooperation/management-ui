@@ -41,6 +41,7 @@ import { parseArgs } from "node:util";
 import {
   COMMON_OPTIONS,
   launch,
+  inState,
   listViews,
   openView,
   readIndex,
@@ -124,14 +125,28 @@ for (const theme of themes) {
       );
       for (const { position, name, states } of marked) {
         for (const state of states) {
-          await openView(page, values.url, params);
           const element = section.locator("[data-capture]").nth(position);
-          if (state === "focus") {
-            await startKeyboardFocus(page);
-            await element.focus();
-          } else {
+          // One engine has stretches in which it ignores the pointer. A picture
+          // taken then would show the resting element under the name of a
+          // state, so the state is checked and the view opened again, twice at
+          // most; after that the run fails.
+          for (let attempt = 0; ; attempt += 1) {
+            await openView(page, values.url, params);
+            if (state === "focus") {
+              await startKeyboardFocus(page);
+              await element.focus();
+              break;
+            }
             await element.hover();
             if (state === "press") await page.mouse.down();
+            if (await inState(element, state === "press" ? ":active" : ":hover")) break;
+            if (state === "press") await page.mouse.up();
+            await page.mouse.move(0, 0);
+            if (attempt === 2) {
+              console.error(`the pointer was ignored: ${view.name}-${state}-${name}`);
+              process.exitCode = 1;
+              break;
+            }
           }
           await shoot(`${view.name}-${state}-${name}`);
           if (state === "press") await page.mouse.up();

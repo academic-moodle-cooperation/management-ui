@@ -109,6 +109,9 @@ importers:
       '@oc-mui/app-runtime':
         specifier: workspace:*
         version: link:../../packages/app-runtime
+      '@oc-mui/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@oc-mui/ui':
         specifier: workspace:*
         version: link:../../packages/ui

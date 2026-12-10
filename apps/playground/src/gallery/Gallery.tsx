@@ -1,5 +1,6 @@
 import { Toaster } from "@oc-mui/ui/components";
 
+import { LayersFixture } from "./fixtures/layers";
 import { MenuEntriesFixture } from "./fixtures/menu-entries";
 import { PrecedenceFixture } from "./fixtures/precedence";
 import { SidebarStatesFixture } from "./fixtures/sidebar-states";
@@ -48,6 +49,8 @@ interface Entry {
   render: (open: boolean) => ReactNode;
   /** Has an opened state that `?open=<id>` shows. */
   overlay?: boolean;
+  /** Only read by the check of the cascade; no picture, no dump of values. */
+  probe?: boolean;
 }
 
 /**
@@ -104,10 +107,12 @@ const FIXTURES: Entry[] = [
   },
   { id: "menu-entries", render: () => <MenuEntriesFixture /> },
   { id: "precedence", render: () => <PrecedenceFixture /> },
+  { id: "layers", render: () => <LayersFixture />, probe: true },
 ];
 
 const ids = (entries: Entry[]) => entries.map((entry) => entry.id).join(" ");
 const OVERLAYS = [...SECTIONS, ...FIXTURES].filter((entry) => entry.overlay);
+const PROBES = FIXTURES.filter((entry) => entry.probe);
 
 export function Gallery() {
   const [settings, update] = useGallerySettings();
@@ -125,6 +130,7 @@ export function Gallery() {
       data-gallery-sections={ids(SECTIONS)}
       data-gallery-fixtures={ids(FIXTURES)}
       data-gallery-overlays={ids(OVERLAYS)}
+      data-gallery-probes={ids(PROBES)}
     >
       {settings.chrome ? <Toolbar settings={settings} update={update} /> : null}
       <div className="mx-auto flex max-w-7xl gap-8 px-6">
