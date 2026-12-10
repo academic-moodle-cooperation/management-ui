@@ -1,6 +1,8 @@
 import {
   Calendar,
   Checkbox,
+  DatePicker,
+  DateTimePicker,
   Input,
   Label,
   Select,
@@ -206,6 +208,56 @@ export function CalendarSection() {
           disabled={calendarDisabled}
           className="rounded-md border"
         />
+      </Row>
+    </Section>
+  );
+}
+
+const noop = () => {};
+
+export function DatePickerSection() {
+  return (
+    <Section id="date-picker" title="Date picker">
+      <Row label="With a date, and empty with its placeholder">
+        <DatePicker date={CALENDAR_SELECTED} onDateChange={noop} />
+        <DatePicker date={undefined} onDateChange={noop}>
+          Pick a date
+        </DatePicker>
+      </Row>
+    </Section>
+  );
+}
+
+// 09:30 on the day the calendar section selects, in the browser's own time
+// zone: the picker shows local time, so the capture does not depend on it.
+const DATETIME_VALUE = new Date(2026, 0, 14, 9, 30);
+
+/** `?open=datetime-picker` shows the first picker with its calendar and time field. */
+export function DateTimePickerSection({ open }: { open: boolean }) {
+  return (
+    <Section id="datetime-picker" title="Date and time picker">
+      <Row label="With a value, empty, disabled">
+        <div className="w-72">
+          <DateTimePicker
+            aria-label="Start"
+            granularity="minute"
+            hourCycle={24}
+            jsDate={DATETIME_VALUE}
+            {...(open && { isOpen: true })}
+          />
+        </div>
+        <div className="w-72">
+          <DateTimePicker aria-label="End" granularity="minute" hourCycle={24} />
+        </div>
+        <div className="w-72">
+          <DateTimePicker
+            aria-label="Disabled"
+            granularity="minute"
+            hourCycle={24}
+            jsDate={DATETIME_VALUE}
+            isDisabled
+          />
+        </div>
       </Row>
     </Section>
   );

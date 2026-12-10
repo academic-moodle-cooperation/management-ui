@@ -20,6 +20,8 @@ import {
 import {
   CalendarSection,
   CheckboxSection,
+  DatePickerSection,
+  DateTimePickerSection,
   InputSection,
   LabelSection,
   SelectSection,
@@ -92,6 +94,12 @@ const SECTIONS: Entry[] = [
   { id: "sonner", render: (open) => <SonnerSection open={open} />, overlay: true },
   { id: "sidebar", render: () => <SidebarSection /> },
   { id: "data-table", render: () => <DataTableSection /> },
+  { id: "date-picker", render: () => <DatePickerSection /> },
+  {
+    id: "datetime-picker",
+    render: (open) => <DateTimePickerSection open={open} />,
+    overlay: true,
+  },
 ];
 
 /**

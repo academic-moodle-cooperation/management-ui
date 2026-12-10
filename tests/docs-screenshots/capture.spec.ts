@@ -265,5 +265,22 @@ for (const scheme of SCHEMES) {
       await settle(page);
       await capture(page, `series-list-${scheme}`);
     });
+
+    // Only for the visual proof: the documentation does not show this page.
+    // It is the one screen made almost entirely of buttons, links drawn as
+    // buttons and tabs, which the four screens above hardly touch.
+    if (process.env["SHELL_PAGES_OUT"]) {
+      test(`landing page — ${scheme}`, async ({ page }) => {
+        await openShell(page);
+        // The page asks a public API for the newest release. No answer keeps
+        // the capture independent of the network and of the day it is taken.
+        await page.route("https://api.github.com/**", (route) => route.abort());
+        await page.goto("/management-ui/");
+
+        await expect(page.getByRole("tab").first()).toBeVisible({ timeout: 15_000 });
+        await settle(page);
+        await capture(page, `landing-${scheme}`);
+      });
+    }
   });
 }
