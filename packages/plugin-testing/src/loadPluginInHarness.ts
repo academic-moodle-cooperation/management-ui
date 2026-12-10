@@ -11,6 +11,7 @@ import {
 } from "@oc-mui/plugin-system";
 
 import { HarnessPluginProvider } from "./harnessContext";
+import { findPreflight } from "./preflight";
 
 import type {
   ConsoleCapture,
@@ -160,8 +161,7 @@ export async function loadPluginInHarness(
       // `registerComponent` (actions cells, header slots, …). Counting only
       // the object registry made every component-only point look empty.
       const objects = manager.getObjects(ep) ?? [];
-      const components =
-        manager.executeFunction<unknown[]>("renderer.getComponents", ep) ?? [];
+      const components = manager.executeFunction<unknown[]>("renderer.getComponents", ep) ?? [];
       if (objects.length === 0 && components.length === 0) empties.push(ep);
     }
     if (empties.length > 0) {
@@ -208,9 +208,7 @@ export async function loadPluginInHarness(
     for (const ns of namespaces) {
       const nsDir = resolve(localesRoot, ns);
       const files = await listLocaleFiles(nsDir);
-      const relevant = localesArg
-        ? files.filter((f) => localesArg.includes(f.locale))
-        : files;
+      const relevant = localesArg ? files.filter((f) => localesArg.includes(f.locale)) : files;
       if (relevant.length < 2) continue;
 
       const keySets = new Map<string, Set<string>>();
@@ -239,6 +237,23 @@ export async function loadPluginInHarness(
     }
   };
 
+  const expectNoPreflight = async (): Promise<void> => {
+    if (!options.pluginDir) {
+      throw new Error(
+        `expectNoPreflight() requires options.pluginDir to find the plugin's stylesheets on disk.`,
+      );
+    }
+    const findings = await findPreflight(options.pluginDir);
+    if (findings.length > 0) {
+      throw new Error(
+        `"${plugin.name}" ships Tailwind's preflight reset. The host loads a plugin's stylesheet ` +
+          `above the look of the base components, so the reset would wipe it. Import ` +
+          `"tailwindcss/theme" and "tailwindcss/utilities" only.\n` +
+          findings.map((finding) => `  ${finding.file}: ${finding.reason}`).join("\n"),
+      );
+    }
+  };
+
   const expectCleanRender = async (opts?: ExpectCleanRenderOptions): Promise<void> => {
     if (opts?.render != null) {
       // Only import @testing-library/react when a render tree is supplied so
@@ -246,10 +261,7 @@ export async function loadPluginInHarness(
       // the manifest/registration checks.
       const { render } = await import("@testing-library/react");
       const { createElement } = await import("react");
-      const tree = createElement(
-        HarnessPluginProvider,
-        { manager, children: opts.render },
-      );
+      const tree = createElement(HarnessPluginProvider, { manager, children: opts.render });
       const result = render(tree);
       result.unmount();
     }
@@ -290,6 +302,7 @@ export async function loadPluginInHarness(
     expectRegistered,
     expectAllManifestRegistrationsSucceed,
     expectI18nKeyParity,
+    expectNoPreflight,
     expectCleanRender,
     dispose,
   };

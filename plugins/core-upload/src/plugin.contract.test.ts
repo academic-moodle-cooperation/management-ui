@@ -34,4 +34,6 @@ describe("core-upload plugin contract", () => {
     harness.expectCleanRender());
 
   it("has i18n key parity across shipped locales", () => harness.expectI18nKeyParity());
+
+  it("ships no Tailwind preflight in its stylesheets", () => harness.expectNoPreflight());
 });
