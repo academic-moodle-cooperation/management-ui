@@ -298,6 +298,7 @@ Changing any contract requires:
 2. A matching entry in the changeset for the affected package (Phase 5).
 3. If it is a major bump, an ADR explaining the break and a migration note in the affected package's `CHANGELOG.md` (the policy: [Releases & versioning → Deprecations](../contribute/release.md#deprecations)).
 4. CI gate: the API Extractor snapshot (Phase 5) must be updated in the same PR.
+5. If the version of the Manifest, Theme or Config contract changes, the same number in [`contractVersions.ts`](../../packages/ui/src/components/DefaultLandingPage/contractVersions.ts), which feeds the version pills on the default landing page. The Runtime API pill follows `PLUGIN_API_VERSION` by itself. A unit test next to that file compares all four with this page.
 
 No contract change is allowed without the changeset - plugins cannot cope with silent breaks.
 
