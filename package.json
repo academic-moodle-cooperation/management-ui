@@ -18,7 +18,7 @@
     "test:watch": "turbo run test:watch",
     "test:coverage": "turbo run test:coverage",
     "test:contract": "turbo run test:contract",
-    "verify": "mkdir -p .local-plugins && pnpm turbo run lint check-types build test test:contract api-check --filter='!./.local-plugins/*' && pnpm codegen:check && pnpm test:docs && pnpm test:e2e",
+    "verify": "mkdir -p .local-plugins && pnpm turbo run lint check-types build test test:contract api-check --filter='!./.local-plugins/*' && pnpm codegen:check && pnpm check:styles && pnpm test:docs && pnpm check:roles && pnpm test:e2e",
     "validate:plugins": "node scripts/validate-plugins.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
@@ -57,6 +57,8 @@
     "gallery:compare": "node apps/playground/scripts/compare.mjs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
+    "check:styles": "node --test scripts/ui-styles/ && node scripts/ui-styles/check.mjs",
+    "check:roles": "node apps/playground/scripts/measure.mjs --skip captures,computed,caller-wins --out tmp/gallery/roles",
     "codegen:check": "pnpm --filter @oc-mui/query schema:validate && pnpm --filter @oc-mui/query codegen && git diff --exit-code -- packages/query/src/gql-generated.ts packages/query/src/schema-input-fields.generated.ts && pnpm --filter @oc-mui/query test:consumer-types",
     "line:derive": "node scripts/update-maven-versions.mjs"
   },

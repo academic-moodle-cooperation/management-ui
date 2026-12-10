@@ -3,6 +3,7 @@ import { Toaster } from "@oc-mui/ui/components";
 import { LayersFixture } from "./fixtures/layers";
 import { MenuEntriesFixture } from "./fixtures/menu-entries";
 import { PrecedenceFixture } from "./fixtures/precedence";
+import { RolesFixture } from "./fixtures/roles";
 import { SidebarStatesFixture } from "./fixtures/sidebar-states";
 import { BadgeSection, ButtonSection } from "./sections/actions";
 import { DataTableSection } from "./sections/composite";
@@ -108,6 +109,7 @@ const FIXTURES: Entry[] = [
   { id: "menu-entries", render: () => <MenuEntriesFixture /> },
   { id: "precedence", render: () => <PrecedenceFixture /> },
   { id: "layers", render: () => <LayersFixture />, probe: true },
+  { id: "roles", render: () => <RolesFixture />, probe: true },
 ];
 
 const ids = (entries: Entry[]) => entries.map((entry) => entry.id).join(" ");

@@ -170,6 +170,17 @@ if (values.diff) {
     inA("outline-style") === inB("outline-style") &&
     ["none", "auto"].includes(inA("outline-style"));
 
+  // An outline without a style or without a width is not drawn at all. Two
+  // elements that both draw none have the same outline, whatever style,
+  // width, colour and offset they report for it. That holds between two
+  // commits as well: a stylesheet may turn `outline-style: none` into a
+  // solid line of 0px, which is how a focus line without a width is written.
+  const OUTLINE = ["outline-style", "outline-width", "outline-color", "outline-offset"];
+  const drawsOutline = (get) =>
+    get("outline-style") !== "none" && Number.parseFloat(get("outline-width")) !== 0;
+  const noOutline = (name, inA, inB) =>
+    OUTLINE.includes(name) && !drawsOutline(inA) && !drawsOutline(inB);
+
   // A state that only one of the two engines reached cannot be compared. On a
   // touch profile that is the rule for the pointer states, not the exception:
   // the engines emulate a touch device in different ways, and whether a mouse
@@ -210,6 +221,7 @@ if (values.diff) {
           const inA = (other) => x.rest[positionA.get(other)];
           const inB = (other) => y.rest[positionB.get(other)];
           if (cross && undrawn(name, inA, inB)) continue;
+          if (noOutline(name, inA, inB)) continue;
           const [p, q] = [normA(inA(name)), normB(inB(name))];
           if (p !== q) note(lines, `  rest ${name}: ${p} → ${q}`, name);
         }
@@ -243,6 +255,7 @@ if (values.diff) {
           for (const name of new Set([...Object.keys(s ?? {}), ...Object.keys(t ?? {})])) {
             if (!names.includes(name)) continue;
             if (cross && undrawn(name, inA, inB)) continue;
+            if (noOutline(name, inA, inB)) continue;
             compared += 1;
             const [p, q] = [normA(inA(name)), normB(inB(name))];
             if (p !== q) note(lines, `  ${state} ${name}: ${p} → ${q}`, name);

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Takes every measurement of the gallery in one go: builds the playground,
- * serves it on a free port and runs `capture.mjs`, `dump-computed.mjs` and
- * `check-caller-wins.mjs` for each engine and profile. With `--ref` it does
+ * serves it on a free port and runs `capture.mjs`, `dump-computed.mjs`,
+ * `check-caller-wins.mjs` and `check-roles.mjs` for each engine and profile. With `--ref` it does
  * the same for another commit, which is how a baseline is made.
  *
  *   # the branch you are on
@@ -20,7 +20,7 @@
  *   --profiles  Comma-separated: desktop, touch (default desktop).
  *   --themes    Comma-separated theme ids for the captures (default "default").
  *   --only      Comma-separated section or fixture ids.
- *   --skip      Comma-separated: captures, computed, caller-wins.
+ *   --skip      Comma-separated: captures, computed, caller-wins, roles.
  *   --shell     Also capture pages of the shell (light and dark, Chromium),
  *               with the mocked backend of the documentation screenshots.
  *   --keep      With --ref: keep the temporary checkout (its path is printed).
@@ -186,6 +186,12 @@ try {
         if (!skip.includes("caller-wins") && !values.only) {
           const args = [...common, "--out", path.join(dir, "caller-wins.json")];
           if ((await run("node", [script("check-caller-wins.mjs"), ...args])) !== 0) failed = true;
+        }
+        // The role contract is the working tree's; another commit has other
+        // roles, or none. A touch profile cannot reach the pointer states.
+        if (!skip.includes("roles") && !values.only && !values.ref && profile === "desktop") {
+          const args = [...common, "--out", path.join(dir, "roles.json")];
+          if ((await run("node", [script("check-roles.mjs"), ...args])) !== 0) failed = true;
         }
       }
     }
