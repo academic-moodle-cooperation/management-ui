@@ -313,7 +313,25 @@ const DateTimePicker = React.forwardRef<
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [jsDatetime, setJsDatetime] = useState(jsDate || null);
 
-  const state = useDatePickerState(props);
+  // `jsDate` is the starting value of the whole picker, not only of the
+  // trigger field: without it the calendar and the time field in the popover
+  // open empty. A picker without a time granularity stays date-only.
+  const [initialValue] = useState<DateValue | undefined>(() => {
+    if (!jsDate || props.value !== undefined || props.defaultValue !== undefined) {
+      return undefined;
+    }
+    const parsed = fromDate(jsDate, getLocalTimeZone());
+    return props.granularity && props.granularity !== "day"
+      ? toCalendarDateTime(parsed)
+      : toCalendarDate(parsed);
+  });
+  // The value the effect below last saw: the starting value is not a change.
+  const reportedValue = useRef(initialValue?.toString());
+
+  const state = useDatePickerState({
+    ...props,
+    ...(initialValue !== undefined && { defaultValue: initialValue }),
+  });
 
   useImperativeHandle(ref, () => ({
     divRef: divRef.current,
@@ -350,7 +368,8 @@ const DateTimePicker = React.forwardRef<
      * If user types datetime, it will be a null value until we get the correct datetime.
      * This is controlled by react-aria.
      **/
-    if (state.value) {
+    if (state.value && state.value.toString() !== reportedValue.current) {
+      reportedValue.current = state.value.toString();
       const date = parseDateTime(state.value.toString()).toDate(getLocalTimeZone());
       setJsDatetime(date);
       onJsDateChange?.(date);
@@ -388,6 +407,8 @@ const DateTimePicker = React.forwardRef<
             {state.hasTime && (
               <TimeField
                 value={state.timeValue}
+                // The same hour cycle as the trigger field: the caller's, else the locale's.
+                {...(props.hourCycle !== undefined && { hourCycle: props.hourCycle })}
                 onChange={(value) => state.setTimeValue(value as TimeValue)}
               />
             )}
