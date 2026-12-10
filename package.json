@@ -57,7 +57,7 @@
     "gallery:compare": "node apps/playground/scripts/compare.mjs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "check:styles": "node --test scripts/ui-styles/ && node scripts/ui-styles/check.mjs",
+    "check:styles": "node --test scripts/ui-styles/*.test.mjs && node scripts/ui-styles/check.mjs",
     "check:roles": "node apps/playground/scripts/measure.mjs --skip captures,computed,caller-wins --out tmp/gallery/roles",
     "codegen:check": "pnpm --filter @oc-mui/query schema:validate && pnpm --filter @oc-mui/query codegen && git diff --exit-code -- packages/query/src/gql-generated.ts packages/query/src/schema-input-fields.generated.ts && pnpm --filter @oc-mui/query test:consumer-types",
     "line:derive": "node scripts/update-maven-versions.mjs"
