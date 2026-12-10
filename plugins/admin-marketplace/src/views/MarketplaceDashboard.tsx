@@ -415,7 +415,7 @@ const DiscoverTab: React.FC<{
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground ml-auto h-6 w-6"
+          className="text-muted-foreground hover:text-accent-foreground ml-auto h-6 w-6"
           aria-label="Refresh registries"
           onClick={onRefresh}
         >
@@ -509,7 +509,7 @@ const CustomUrlSection: React.FC<{
   return (
     <Collapsible>
       <CollapsibleTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-muted-foreground h-8 gap-1.5 text-xs">
+        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-accent-foreground h-8 gap-1.5 text-xs">
           <ChevronDown className="h-3.5 w-3.5" />
           Advanced: load a plugin from a URL (developers)
         </Button>

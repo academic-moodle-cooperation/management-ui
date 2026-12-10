@@ -77,7 +77,7 @@ export const CommunityPluginCard: React.FC<CommunityPluginCardProps> = ({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground h-7 text-xs"
+                className="text-muted-foreground hover:text-accent-foreground h-7 text-xs"
                 onClick={onUninstall}
               >
                 Remove
