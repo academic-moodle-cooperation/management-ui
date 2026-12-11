@@ -69,7 +69,12 @@ describe("DateTimePicker", () => {
 
     // jsdom runs as en-US: 12-hour in the trigger field and in the popover.
     expect(segmentText(popoverTimeField())).toBe("9 30 AM");
-    expect(segmentText(screen.getByRole("group", { name: "Start" }))).toBe("1 14 2026 9 30 AM");
+    // The popover's time field carries the picker's name too: take the trigger field.
+    const trigger = screen
+      .getAllByRole("group", { name: "Start" })
+      .find((group) => !screen.getByRole("dialog").contains(group));
+    if (!trigger) throw new Error("no trigger field");
+    expect(segmentText(trigger)).toBe("1 14 2026 9 30 AM");
   });
 
   it("keeps a date-only picker date-only when it starts from jsDate", () => {
@@ -114,6 +119,73 @@ describe("DateTimePicker", () => {
 
     expect(onJsDateChange).toHaveBeenCalledTimes(1);
     expect(onJsDateChange).toHaveBeenCalledWith(new Date(2026, 0, 20, 9, 30));
+  });
+
+  it("shows seconds in the popover's time field when the picker has them", () => {
+    render(
+      <DateTimePicker
+        aria-label="Start"
+        granularity="second"
+        hourCycle={24}
+        jsDate={new Date(2026, 0, 14, 9, 30, 15)}
+        isOpen
+      />,
+    );
+
+    expect(segmentText(popoverTimeField())).toBe("09 30 15");
+  });
+
+  it("names the popover's time field after the picker", () => {
+    render(<DateTimePicker aria-label="Start" granularity="minute" jsDate={VALUE} isOpen />);
+
+    expect(popoverTimeField().getAttribute("aria-label")).toBe("Start");
+  });
+
+  it("empties trigger field, calendar and time field on clear", () => {
+    const { container } = render(
+      <DateTimePicker
+        aria-label="Start"
+        granularity="minute"
+        hourCycle={24}
+        jsDate={VALUE}
+        isOpen
+      />,
+    );
+
+    const clearIcon = container.querySelector("svg.lucide-x");
+    if (!clearIcon) throw new Error("no clear button");
+    fireEvent.click(clearIcon);
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog
+        .getAllByRole("gridcell")
+        .filter((cell) => cell.getAttribute("aria-selected") === "true"),
+    ).toHaveLength(0);
+    expect(segmentText(popoverTimeField())).toBe("–– ––");
+    expect(container.querySelector("svg.lucide-x")?.classList.contains("hidden")).toBe(true);
+  });
+
+  it("reports the same day again when it is picked after a clear", () => {
+    const onJsDateChange = vi.fn();
+    const { container } = render(
+      <DateTimePicker
+        aria-label="Start"
+        jsDate={VALUE}
+        onJsDateChange={onJsDateChange}
+        isOpen
+      />,
+    );
+
+    const clearIcon = container.querySelector("svg.lucide-x");
+    if (!clearIcon) throw new Error("no clear button");
+    fireEvent.click(clearIcon);
+    expect(onJsDateChange).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /January 14/ }));
+
+    expect(onJsDateChange).toHaveBeenCalledTimes(1);
+    expect(onJsDateChange).toHaveBeenCalledWith(new Date(2026, 0, 14));
   });
 
   it("leaves calendar and time field empty without a value", () => {
