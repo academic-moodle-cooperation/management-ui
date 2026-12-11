@@ -2,7 +2,7 @@
 
 A dev-only app next to the shell. Today it hosts the **component gallery**: every base component of `@oc-mui/ui` in its variants, sizes and states, switchable across the shipped example themes, light and dark.
 
-The gallery is also a measuring surface. The scripts in [`scripts/`](./scripts/) capture it, dump its computed values and check whether a class passed by a caller wins, so a change to how a base component gets its look can prove that the default look did not move. The procedure: [Proving the look is unchanged](../../docs/contribute/visual-proof.md).
+The gallery is also a measuring surface. The scripts in [`scripts/`](./scripts/) capture it, dump its computed values, check whether a class passed by a caller wins and measure the role contract ([The look of a component](../../docs/contribute/component-look.md)), so a change to how a base component gets its look can prove that the default look did not move. The procedure: [Proving the look is unchanged](../../docs/contribute/visual-proof.md).
 
 ## Usage
 
@@ -29,11 +29,11 @@ The gallery keeps its state in the URL:
 src/gallery/
 ├── Gallery.tsx        # the list of sections and fixtures
 ├── sections/          # the sections, grouped by kind; one per file in packages/ui/src/components/ui/
-├── fixtures/          # hard states and the cascade: sidebar-states, menu-entries, precedence, layers
+├── fixtures/          # hard states and the cascade: sidebar-states, menu-entries, precedence, layers, roles
 ├── marks.ts           # shot() and marks(): what the scripts read from an element
 ├── determinism.ts     # the fixed clock and the seeded Math.random()
 └── translations.ts    # the English texts of the shared namespace, for the components that translate
-scripts/               # measure, capture, compare, dump-computed, check-caller-wins
+scripts/               # measure, capture, compare, dump-computed, check-caller-wins, check-roles
 ```
 
 ## Non-goals

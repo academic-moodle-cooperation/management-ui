@@ -220,7 +220,7 @@ export function BreadcrumbPage(input: React_2.ComponentProps<"span">): React_2.J
 export function BreadcrumbSeparator(input: React_2.ComponentProps<"li">): React_2.JSX.Element;
 
 // @public (undocumented)
-export function Button(input: React_2.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & {
+export function Button(input: React_2.ComponentProps<"button"> & ButtonVariantProps & {
     asChild?: boolean;
 }): React_2.JSX.Element;
 
@@ -236,7 +236,7 @@ export type ButtonVariantProps = {
     size?: ButtonSize | null | undefined;
 };
 
-// @public (undocumented)
+// @public
 export const buttonVariants: (props?: ButtonVariantProps & ClassProp) => string;
 
 // @public

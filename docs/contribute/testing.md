@@ -43,6 +43,7 @@ The harness lives in [@oc-mui/plugin-testing](../../packages/plugin-testing/READ
 | `expectAllManifestRegistrationsSucceed()` | Every entry in `plugin.json`'s `extensionPoints` has at least one registered object after activation. Drift is caught at the manifest level. |
 | `expectRegistered([...ids])` | Same idea but with an explicit list — useful if a plugin has no manifest declaration yet. |
 | `expectI18nKeyParity(locales?)` | All locales declared in `i18nNamespaces` have the same set of translation keys. |
+| `expectNoPreflight()` | No stylesheet of the plugin (sources and build output below the plugin dir) ships Tailwind's preflight reset. The host loads a plugin's stylesheet into the layer `plugins`, above the look of the base components; a reset there would wipe it ([Styling → Load order](../extend/styling.md#load-order)). |
 | `expectCleanRender(opts?)` | Activation (and optionally rendering an element passed via `opts.render`) produces zero `console.error` and `console.warn` calls. See `ExpectCleanRenderOptions` in the [harness API reference](../../packages/plugin-testing/README.md). |
 
 ### Reference template
@@ -82,6 +83,9 @@ describe("my-plugin contract", () => {
     harness.expectCleanRender());
   it("has i18n key parity across shipped locales", () =>
     harness.expectI18nKeyParity());
+
+  it("ships no Tailwind preflight in its stylesheets", () =>
+    harness.expectNoPreflight());
 });
 ```
 
@@ -228,9 +232,15 @@ The playground hosts a gallery of every base component of `@oc-mui/ui`, and
 scripts next to it capture it, dump its computed values and check whether a
 caller's class wins, in Chromium, Firefox and WebKit. A pull request that
 changes how a base component gets its look compares a run on the base branch
-with a run on its own branch. It is not part of `pnpm verify`: it compares two
-commits, it does not assert against a stored baseline. The procedure is on its
-own page: [Proving the look is unchanged](./visual-proof.md).
+with a run on its own branch. That comparison is not part of `pnpm verify`: it
+compares two commits, it does not assert against a stored baseline. The
+procedure is on its own page: [Proving the look is unchanged](./visual-proof.md).
+
+One measurement of the gallery needs no baseline and is part of `pnpm verify`
+and of CI: `pnpm check:roles` builds the gallery and measures in Chromium that
+every role and shared measure shows where the role contract says. Its static
+counterpart is `pnpm check:styles`. Both are described in
+[The look of a component → The checks](./component-look.md#the-checks).
 
 ## CI layout
 
@@ -238,19 +248,19 @@ The test workflow ([.github/workflows/test.yml](../../.github/workflows/test.yml
 
 ```mermaid
 flowchart LR
-    L["lint-types<br/>pnpm lint + check-types"] --> U["unit<br/>pnpm test + coverage"]
+    L["lint-types<br/>pnpm lint + check-types<br/>codegen:check + check:styles"] --> U["unit<br/>pnpm test + coverage"]
     U --> C["contract<br/>pnpm test:contract"]
     U --> A["api-check<br/>pnpm api-check:ci"]
-    U --> E["e2e<br/>pnpm test:e2e"]
+    U --> E["e2e<br/>pnpm check:roles + test:e2e"]
 ```
 
 | Job | What fails it |
 |---|---|
-| `lint-types` | ESLint warning, any TypeScript error. |
+| `lint-types` | ESLint warning, any TypeScript error, drift of the generated GraphQL output (`codegen:check`), a broken rule for component stylesheets, the role contract or theme files, or an out-of-date `docs/reference/roles.md` (`check:styles`). |
 | `unit` | Any `*.test.ts` in any package; Codecov upload is best-effort. |
 | `contract` | Any `*.contract.test.ts` in any plugin. |
 | `api-check` | Drift between a package's committed `etc/<pkg>.api.md` snapshot and the report API Extractor regenerates — see [`release.md` → API surface drift detection](./release.md#api-surface-drift-detection). |
-| `e2e` | Any spec in `tests/e2e/`, run against the production build (`vite preview` — see above). The Playwright HTML report is uploaded as an artifact (7-day retention) on failure. |
+| `e2e` | A role or shared measure that does not show where `roles.json` says (`check:roles`). Any spec in `tests/e2e/`, run against the production build (`vite preview` — see above). The Playwright HTML report is uploaded as an artifact (7-day retention) on failure. |
 
 `unit` is the gate before `contract`, `api-check` and `e2e` so a broken Vitest suite never costs us a Chromium download.
 

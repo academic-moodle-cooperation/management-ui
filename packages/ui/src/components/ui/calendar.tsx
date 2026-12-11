@@ -35,6 +35,14 @@ export interface CalendarProps {
   className?: string | undefined;
 }
 
+// The month navigation: an outline button, smaller and see-through at rest in
+// light. The outline look sits in a lower cascade layer than these classes, so
+// `bg-transparent` and `p-0` alone would also remove what the outline button
+// shows under the pointer, in dark, and around an icon. Those are given again
+// here, with the outline button's own values, so the calendar looks as before.
+const NAV_BUTTON =
+  "size-7 bg-transparent p-0 opacity-50 select-none hover:bg-accent hover:opacity-100 has-[>svg]:px-3 dark:bg-input/30 dark:hover:bg-input/50";
+
 /**
  * A month calendar for picking one day.
  *
@@ -78,12 +86,12 @@ function Calendar({
         ),
         button_previous: cn(
           buttonVariants({ variant: "outline" }),
-          "size-7 bg-transparent p-0 opacity-50 select-none hover:opacity-100",
+          NAV_BUTTON,
           defaultClassNames.button_previous,
         ),
         button_next: cn(
           buttonVariants({ variant: "outline" }),
-          "size-7 bg-transparent p-0 opacity-50 select-none hover:opacity-100",
+          NAV_BUTTON,
           defaultClassNames.button_next,
         ),
         month_caption: cn(
@@ -102,10 +110,7 @@ function Calendar({
           "group/day relative aspect-square h-full w-full p-0 text-center select-none",
           defaultClassNames.day,
         ),
-        today: cn(
-          "rounded-md bg-accent text-accent-foreground",
-          defaultClassNames.today,
-        ),
+        today: cn("rounded-md bg-accent text-accent-foreground", defaultClassNames.today),
         outside: cn(
           "text-muted-foreground aria-selected:text-muted-foreground",
           defaultClassNames.outside,
@@ -160,7 +165,10 @@ function CalendarDayButton({
       data-selected-single={modifiers["selected"]}
       className={cn(
         buttonVariants({ variant: "ghost", size: "icon" }),
-        "flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-accent-foreground",
+        // `dark:hover:bg-accent/50` gives back what the ghost look did before it
+        // moved below these classes: in dark, the pointer shows on the selected
+        // day too.
+        "flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:bg-accent/50 dark:hover:text-accent-foreground",
         defaultClassNames.day,
         className,
       )}

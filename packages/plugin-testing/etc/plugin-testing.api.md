@@ -81,6 +81,7 @@ export interface TestHarness {
     expectAllManifestRegistrationsSucceed(): void;
     expectCleanRender(opts?: ExpectCleanRenderOptions): Promise<void>;
     expectI18nKeyParity(locales?: string[]): Promise<void>;
+    expectNoPreflight(): Promise<void>;
     expectRegistered(extensionPoints: string[]): void;
     manager: PluginManager;
     manifest?: PluginManifest | undefined;

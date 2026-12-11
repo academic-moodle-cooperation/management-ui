@@ -51,6 +51,13 @@ import { Button, Popover, PopoverContent, PopoverTrigger } from "./ui";
 
 import type { DateSegment as IDateSegment } from "@react-stately/datepicker";
 
+// Several buttons below pass a class that now beats the button's look in
+// every state, where the button's own state classes used to show through
+// (docs/contribute/component-look.md). The state classes written out next to
+// them (`hover:…`, `dark:…`, `has-[>svg]:…`) give that look back unchanged.
+const OUTLINE_SHOWING_THROUGH =
+  "hover:bg-accent has-[>svg]:px-3 dark:bg-input/30 dark:hover:bg-input/50";
+
 function Calendar(props: CalendarProps<DateValue>) {
   const prevButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const nextButtonRef = React.useRef<HTMLButtonElement | null>(null);
@@ -77,7 +84,10 @@ function Calendar(props: CalendarProps<DateValue>) {
           {...prevButtonProps}
           ref={prevButtonRef}
           variant="outline"
-          className={cn("absolute left-1 h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100")}
+          className={cn(
+            "absolute left-1 h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+            OUTLINE_SHOWING_THROUGH,
+          )}
         >
           <ChevronLeftIcon className="w-4 h-4" />
         </Button>
@@ -86,7 +96,10 @@ function Calendar(props: CalendarProps<DateValue>) {
           {...nextButtonProps}
           ref={nextButtonRef}
           variant="outline"
-          className={cn("absolute right-1 h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100")}
+          className={cn(
+            "absolute right-1 h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+            OUTLINE_SHOWING_THROUGH,
+          )}
         >
           <ChevronRightIcon className="w-4 h-4" />
         </Button>
@@ -181,11 +194,11 @@ function CalendarCell({ state, date }: CalendarCellProps) {
         className={cn(
           buttonProps.className,
           "h-9 w-9",
-          isToday && "bg-accent text-accent-foreground",
+          isToday && "bg-accent text-accent-foreground dark:hover:bg-accent/50",
           isSelected &&
-            "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-          isOutsideVisibleRange && "text-muted-foreground opacity-50",
-          isDisabled && "text-muted-foreground opacity-50",
+            "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground dark:hover:bg-accent/50",
+          isOutsideVisibleRange && "text-muted-foreground opacity-50 hover:text-accent-foreground",
+          isDisabled && "text-muted-foreground opacity-50 hover:text-accent-foreground",
         )}
       >
         {formattedDate}
@@ -398,7 +411,8 @@ const DateTimePicker = React.forwardRef<
               state.setOpen(true);
             }}
           >
-            <CalendarIcon className="w-5 h-5" />
+            {/* Drawn at 16px, as it always was: the button's icon size used to beat the 20px written here. */}
+            <CalendarIcon className="size-4" />
           </Button>
         </PopoverTrigger>
         <PopoverContent ref={contentRef} className="w-full">

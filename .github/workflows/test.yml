@@ -71,6 +71,12 @@ jobs:
       - name: Codegen drift + consumer types
         run: pnpm codegen:check
 
+      # The static rules for the look of the base components: private names,
+      # state chains, the role contract against the stylesheets, theme files
+      # as lists of values, the generated roles page. Reads files only.
+      - name: Component stylesheets and role contract
+        run: pnpm check:styles
+
   unit:
     name: Unit tests
     needs: lint-types
@@ -218,6 +224,12 @@ jobs:
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
+
+      # The role contract, measured: builds the component gallery, sets every
+      # role and shared measure of packages/ui/src/styles/roles.json alone and
+      # reads where its value must show (docs/contribute/component-look.md).
+      - name: Role contract in a browser
+        run: pnpm check:roles
 
       - name: Run E2E tests
         run: pnpm test:e2e

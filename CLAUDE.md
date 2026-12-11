@@ -41,8 +41,8 @@ the `pnpm verify` pre-push gate. The human contributor path is
 - *Session start* — installs dependencies if `node_modules/` is missing, then loads a
   command cheat-sheet into context.
 - *Generated-file guard* — blocks hand-edits to `dist/`, `dist-types/`, `target/`,
-  `*.tsbuildinfo`, `pnpm-lock.yaml`, `packages/*/etc/*.api.md`, and GraphQL codegen
-  output, pointing to the regeneration command instead.
+  `*.tsbuildinfo`, `pnpm-lock.yaml`, `packages/*/etc/*.api.md`, GraphQL codegen
+  output, and the generated `docs/reference/roles.md`, pointing to the regeneration command instead.
 - *Post-edit lint* — runs `eslint --fix` on edited `.ts`/`.tsx` files (non-blocking).
 
 See `.claude/README.md` for how this configuration is organized and how to extend it.

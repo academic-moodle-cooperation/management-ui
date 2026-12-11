@@ -48,6 +48,7 @@ describe("my-plugin contract", () => {
   it("registers all manifest extension points", () =>
     harness.expectAllManifestRegistrationsSucceed());
   it("has i18n parity across en/de", () => harness.expectI18nKeyParity());
+  it("ships no Tailwind preflight", () => harness.expectNoPreflight());
   it("renders without console errors", () => harness.expectCleanRender());
 });
 ```
@@ -60,6 +61,7 @@ describe("my-plugin contract", () => {
 | `expectRegistered([...eps])` | Each listed extension point has ≥ 1 entry — an object (`registerObject`) or a component (`registerComponent`). |
 | `expectAllManifestRegistrationsSucceed()` | Same as above, fed by `manifest.extensionPoints`. |
 | `expectI18nKeyParity(locales?)` | Every locale under each `i18nNamespaces` folder exposes the same flattened key set. |
+| `expectNoPreflight()` | No stylesheet below `pluginDir` (sources and build output, without `node_modules`) ships Tailwind's preflight reset: no `@import "tailwindcss"`, `tailwindcss/preflight`, `@tailwind base` or `@oc-mui/ui/globals.css`, and no compiled reset. The host loads a plugin's stylesheet above the look of the base components, so a reset in it would wipe that look. |
 | `expectCleanRender({ render? })` | No `console.error` / `console.warn` since the last call (optionally renders a React tree first). |
 
 ## Breaking-change policy

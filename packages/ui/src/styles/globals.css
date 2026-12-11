@@ -43,6 +43,9 @@
 @layer ui.parts, ui.style;
 
 @import "tailwindcss";
+
+/* The look of the base components, one stylesheet per component. */
+@import "./parts/button.css" layer(ui.parts);
 @plugin "tailwindcss-animate";
 
 /* Scan THIS library's own files for the utility classes its components use.

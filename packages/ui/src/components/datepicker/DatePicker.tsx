@@ -30,7 +30,10 @@ const DatePicker: FC<DatePickerProps> = ({ date, onDateChange, children }) => {
       <PopoverTrigger asChild>
         <Button
           variant={"outline"}
-          className={cn("w-[240px] pl-3 text-left font-normal", !date && "text-muted-foreground")}
+          className={cn(
+            "w-[240px] pl-3 text-left font-normal",
+            !date && "text-muted-foreground hover:text-accent-foreground",
+          )}
         >
           {/* Numeric day/month/year — `Intl`'s own default, i.e. exactly what
               the previous hardcoded `de-DE` formatter rendered. Only the

@@ -90,9 +90,7 @@ describe("loadPluginInHarness", () => {
           extensionPoints: ["apps:definitions", "sidebar:nav-items"],
         }),
       });
-      expect(() => harness!.expectAllManifestRegistrationsSucceed()).toThrow(
-        /sidebar:nav-items/,
-      );
+      expect(() => harness!.expectAllManifestRegistrationsSucceed()).toThrow(/sidebar:nav-items/);
     });
 
     it("counts component registrations, not only objects", async () => {
@@ -139,7 +137,6 @@ describe("loadPluginInHarness", () => {
     it("fails when activation logs a console.error", async () => {
       const noisy = makeFakePlugin({
         activate() {
-           
           console.error("loud plugin is loud");
         },
       });
@@ -149,7 +146,7 @@ describe("loadPluginInHarness", () => {
 
     it("captures console output even when no render tree is supplied", async () => {
       harness = await loadPluginInHarness(makeFakePlugin());
-       
+
       console.warn("quiet warning slipped through");
       await expect(harness.expectCleanRender()).rejects.toThrow(/quiet warning slipped through/);
     });
@@ -204,6 +201,62 @@ describe("loadPluginInHarness", () => {
         pluginDir,
       });
       await expect(harness.expectI18nKeyParity()).resolves.toBeUndefined();
+    });
+  });
+  describe("expectNoPreflight", () => {
+    let pluginDir: string;
+    beforeEach(async () => {
+      pluginDir = await mkdtemp(join(tmpdir(), "plugin-testing-preflight-"));
+      await mkdir(join(pluginDir, "src"), { recursive: true });
+      await mkdir(join(pluginDir, "dist"), { recursive: true });
+      await mkdir(join(pluginDir, "node_modules", "dep"), { recursive: true });
+    });
+    const load = () => loadPluginInHarness(makeFakePlugin(), { pluginDir });
+
+    it("passes for a plugin without stylesheets", async () => {
+      harness = await load();
+      await expect(harness.expectNoPreflight()).resolves.toBeUndefined();
+    });
+
+    it("passes for a stylesheet that imports theme and utilities only", async () => {
+      await writeFile(
+        join(pluginDir, "src", "index.css"),
+        `/* not: @import "tailwindcss"; */
+         @import "tailwindcss/theme" layer(theme);
+         @import "tailwindcss/utilities" layer(utilities);`,
+      );
+      // A dependency's stylesheet is not the plugin's.
+      await writeFile(join(pluginDir, "node_modules", "dep", "x.css"), `@import "tailwindcss";`);
+      harness = await load();
+      await expect(harness.expectNoPreflight()).resolves.toBeUndefined();
+    });
+
+    it.each([
+      [`@import "tailwindcss";`, /imports the whole framework/],
+      [`@import 'tailwindcss' source(none);`, /imports the whole framework/],
+      [`@import "tailwindcss/preflight" layer(base);`, /tailwindcss\/preflight/],
+      [`@tailwind base;`, /@tailwind base/],
+      [`@import "@oc-mui/ui/globals.css";`, /host's complete stylesheet/],
+    ])("fails for a source stylesheet with %s", async (css, message) => {
+      await writeFile(join(pluginDir, "src", "index.css"), css);
+      harness = await load();
+      await expect(harness.expectNoPreflight()).rejects.toThrow(message);
+    });
+
+    it("fails for build output that contains the compiled reset", async () => {
+      await writeFile(
+        join(pluginDir, "dist", "style.css"),
+        `@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}}`,
+      );
+      harness = await load();
+      await expect(harness.expectNoPreflight()).rejects.toThrow(
+        /dist\/style\.css: contains the compiled/,
+      );
+    });
+
+    it("needs pluginDir", async () => {
+      harness = await loadPluginInHarness(makeFakePlugin());
+      await expect(harness.expectNoPreflight()).rejects.toThrow(/requires options\.pluginDir/);
     });
   });
 });

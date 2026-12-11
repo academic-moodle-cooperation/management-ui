@@ -94,6 +94,14 @@ export function ButtonSection() {
         <a href="#button" className={buttonVariants({ variant: "default", size: "sm" })}>
           buttonVariants() default, sm
         </a>
+        {/* A button inside an element with the button look: nothing of the
+            outer look may reach the inner button. */}
+        <span className={buttonVariants({ variant: "default", size: "lg" })}>
+          Around
+          <Button variant="outline" size="sm" {...shot("nested", "hover", "focus")}>
+            Inner
+          </Button>
+        </span>
       </Row>
     </Section>
   );

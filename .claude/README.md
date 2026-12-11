@@ -38,7 +38,7 @@ work regardless of the current directory.
 | Hook | Event | What it does | Blocking? |
 |---|---|---|---|
 | `session-start.sh` | `SessionStart` | Runs `pnpm install --frozen-lockfile` **only if** `node_modules/` is missing, then emits a command cheat-sheet as `additionalContext`. | No |
-| `protect-generated.sh` | `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit) | Denies edits to `dist/`, `dist-types/`, `target/`, `*.tsbuildinfo`, `pnpm-lock.yaml`, `packages/*/etc/*.api.md`, and GraphQL codegen output, pointing at the regen command (exit 2). | Yes |
+| `protect-generated.sh` | `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit) | Denies edits to `dist/`, `dist-types/`, `target/`, `*.tsbuildinfo`, `pnpm-lock.yaml`, `packages/*/etc/*.api.md`, GraphQL codegen output, and the generated `docs/reference/roles.md`, pointing at the regen command (exit 2). | Yes |
 | `post-edit-lint.sh` | `PostToolUse` (Edit/Write/MultiEdit) | `eslint --fix` on the edited `.ts`/`.tsx`. Exit 1 (findings) → surfaced; exit 2 (eslint crash) → silent. | No |
 
 ESLint isn't a root dependency (it runs per-package via turbo), so `post-edit-lint.sh`

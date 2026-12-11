@@ -6,7 +6,7 @@ A change to the styling of a base component reaches every screen of every deploy
 
 ## What is measured
 
-The [playground](../../apps/playground/README.md) hosts a **component gallery**: one section per file in `packages/ui/src/components/ui/`, plus four fixtures for what a section cannot show.
+The [playground](../../apps/playground/README.md) hosts a **component gallery**: one section per file in `packages/ui/src/components/ui/`, plus five fixtures for what a section cannot show.
 
 | Fixture | What it shows |
 |---|---|
@@ -14,17 +14,19 @@ The [playground](../../apps/playground/README.md) hosts a **component gallery**:
 | `menu-entries` | A dropdown menu, open, with every kind of entry and an open sub menu |
 | `precedence` | Every component with a class passed by a caller and with a class that only a plugin stylesheet has |
 | `layers` | A probe for the order of the cascade layers: rules in `ui.parts` and `ui.style` against the preflight reset, a plugin stylesheet and a caller's class, and a plugin stylesheet that names a layer `ui` itself (it stays inside `plugins`) |
+| `roles` | A probe for the role contract: every component whose look is a stylesheet, plain, disabled and invalid, with nothing passed to it |
 
-`layers` is a probe. It has cases for the check of the cascade and nothing to look at, so it is left out of the captures and of the dump of computed values.
+`layers` and `roles` are probes. They have cases for a check and nothing to look at, so they are left out of the captures and of the dump of computed values.
 
-Four measurements are taken from the gallery:
+Five measurements are taken from the gallery:
 
 | Measurement | Script | What it proves |
 |---|---|---|
 | Captures | `capture.mjs` | The pixels: each section at rest, each overlay opened, and marked elements under the pointer, with keyboard focus and pressed |
 | Computed values | `dump-computed.mjs` | Every computed property of every element, at rest and in each state. Covers what a picture cannot show: a transition, a cursor, a value hidden behind another one |
 | Caller wins | `check-caller-wins.mjs` | Whether a class passed to a component beats the component's own look, in every state |
-| Shell pages | `playwright.shell-pages.config.ts` | Four screens of the real application against a mocked backend, light and dark |
+| Roles | `check-roles.mjs` | Whether every role and shared measure of [`roles.json`](../../packages/ui/src/styles/roles.json) shows where the contract says, when it is set alone, and that nothing else moves ([The look of a component](component-look.md)). Measured on the branch only: the contract is the branch's |
+| Shell pages | `playwright.shell-pages.config.ts` | Five screens of the real application against a mocked backend, light and dark: the four of the documentation screenshots and the default landing page with each of its three tabs |
 
 All scripts live in [`apps/playground/scripts/`](../../apps/playground/scripts/); each one documents its options at the top of the file.
 
@@ -71,6 +73,8 @@ Two rules keep the comparison honest:
 - **Pictures are only compared within one engine.** Each engine rasterises text in its own way; a Chromium capture never matches a Firefox capture. `compare.mjs` only ever pairs `chromium-desktop` with `chromium-desktop`.
 - **Across engines, compare computed values.** `compare.mjs --across-engines tmp/gallery/head` compares the first engine of an output with each of the others. It looks at the properties that make up the look, and it compares colours as 8-bit RGB with alpha, because the engines serialise the result of `oklch()` and `color-mix()` differently. Lengths are rounded to a tenth of a pixel. A state that only one of the two engines reached is counted and left out, and so is a pressed state in which only one of them gave the element the focus; on the touch profile that goes for hover and pressed altogether, because the engines emulate a touch device in different ways. Which properties are left out, and why, is stated next to the `LOOK` list in `dump-computed.mjs`.
 
+One rule holds for every comparison of computed values, between two commits and between two engines: **two outlines that are not drawn are equal.** An outline without a style or with a width of 0px draws nothing, whatever style, width, colour and offset it reports. A stylesheet writes a focus line without a width as `outline-style: solid; outline-width: 0px`, where a utility class wrote `outline-style: none`; the picture is the same, and the captures show it.
+
 For a change to a component's styling, the expected set is: captures and computed values in Chromium against the baseline, computed values in all three engines against the baseline, and one run across engines.
 
 ## How a state is reached
@@ -98,6 +102,7 @@ The report has three groups: `caller` (a class of the host build), `plugin` (a c
 2. Show every variant, size and state the component has, including disabled and invalid.
 3. Mark one element per variant with `shot("name", "hover", "focus", "press")` to get a picture of it in those states.
 4. If the component accepts `className`, add it to the `PARTS` list of the `precedence` fixture.
+5. If the component's look is a stylesheet, render it in the `roles` fixture, plain, disabled and invalid: the cases `roles.json` names.
 
 ## Two runs of the same commit
 

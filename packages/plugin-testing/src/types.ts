@@ -101,6 +101,18 @@ export interface TestHarness {
   expectI18nKeyParity(locales?: string[]): Promise<void>;
 
   /**
+   * Assert that no stylesheet of the plugin (sources and build output below
+   * `options.pluginDir`) ships Tailwind's preflight reset.
+   *
+   * The host loads a plugin's stylesheet into the cascade layer `plugins`,
+   * above the layer `ui` that holds the look of the base components. A reset
+   * in a plugin's stylesheet (`* { border: 0 solid; padding: 0 }`,
+   * `button { background-color: transparent }`) therefore wipes that look. A
+   * plugin imports `tailwindcss/theme` and `tailwindcss/utilities` only.
+   */
+  expectNoPreflight(): Promise<void>;
+
+  /**
    * Render inside the harness' provider stack and assert nothing new was
    * logged at error/warning level during activation or the render pass.
    */

@@ -1,0 +1,1598 @@
+{
+  "names": [
+    {
+      "kind": "role",
+      "name": "--action-primary-bg",
+      "group": "The primary action",
+      "meaning": "Fill of the primary action.",
+      "fallback": "`--primary`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-default",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-default",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ],
+      "moves": [
+        {
+          "case": "button-default",
+          "properties": ["background-color"]
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-primary-color",
+      "group": "The primary action",
+      "meaning": "Text and icon colour of the primary action.",
+      "fallback": "`--primary-foreground`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-default",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-default",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-primary-bg-hover",
+      "group": "The primary action",
+      "meaning": "Fill of the primary action under the pointer.",
+      "fallback": "the fill at 90%",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-default",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-primary-bg-pressed",
+      "group": "The primary action",
+      "meaning": "Fill of the primary action while pressed.",
+      "fallback": "the hover role; without one, no change",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-default",
+          "form": "invalid",
+          "states": ["active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-neutral-bg",
+      "group": "The neutral action",
+      "meaning": "Fill of the neutral action.",
+      "fallback": "`--secondary`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ],
+      "moves": [
+        {
+          "case": "button-secondary",
+          "properties": ["background-color"]
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-neutral-color",
+      "group": "The neutral action",
+      "meaning": "Text and icon colour of the neutral action.",
+      "fallback": "`--secondary-foreground`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-neutral-bg-hover",
+      "group": "The neutral action",
+      "meaning": "Fill of the neutral action under the pointer.",
+      "fallback": "the fill at 80%",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-neutral-bg-pressed",
+      "group": "The neutral action",
+      "meaning": "Fill of the neutral action while pressed.",
+      "fallback": "the hover role; without one, no change",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "invalid",
+          "states": ["active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-danger-bg",
+      "group": "The dangerous action",
+      "meaning": "Fill of the dangerous action.",
+      "fallback": "`--destructive` (dark: at 60%)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ],
+      "moves": [
+        {
+          "case": "button-destructive",
+          "properties": ["background-color"]
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-danger-color",
+      "group": "The dangerous action",
+      "meaning": "Text and icon colour of the dangerous action.",
+      "fallback": "white",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-danger-bg-hover",
+      "group": "The dangerous action",
+      "meaning": "Fill of the dangerous action under the pointer.",
+      "fallback": "the fill at 90% (dark: the fill)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-danger-bg-pressed",
+      "group": "The dangerous action",
+      "meaning": "Fill of the dangerous action while pressed.",
+      "fallback": "the hover role; without one, no change",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "invalid",
+          "states": ["active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-bg",
+      "group": "The secondary action",
+      "meaning": "Fill of the secondary action, the one with a line around it.",
+      "fallback": "`--background` (dark: `--input` at 30%)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-color",
+      "group": "The secondary action",
+      "meaning": "Text and icon colour of the secondary action.",
+      "fallback": "the inherited text colour",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "color"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "color"
+        },
+        {
+          "case": "button-outline",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-border-color",
+      "group": "The secondary action",
+      "meaning": "Line of the secondary action.",
+      "fallback": "`--border` (dark: `--input`)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "hover", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "border-top-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-bg-hover",
+      "group": "The secondary action",
+      "meaning": "Fill of the secondary action under the pointer.",
+      "fallback": "`--accent` (dark: `--input` at 50%)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-color-hover",
+      "group": "The secondary action",
+      "meaning": "Text colour of the secondary action under the pointer and while pressed.",
+      "fallback": "`--accent-foreground`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-border-color-hover",
+      "group": "The secondary action",
+      "meaning": "Line of the secondary action under the pointer and while pressed.",
+      "fallback": "the resting line",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "border-top-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-border-color-focus",
+      "group": "The secondary action",
+      "meaning": "Line of the secondary action with keyboard focus.",
+      "fallback": "`--ring`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "border-top-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-secondary-bg-pressed",
+      "group": "The secondary action",
+      "meaning": "Fill of the secondary action while pressed.",
+      "fallback": "the hover role; without one, no change",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-tertiary-color",
+      "group": "The tertiary action",
+      "meaning": "Text and icon colour of the tertiary action, the one without a box at rest.",
+      "fallback": "the inherited text colour",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-tertiary-bg-hover",
+      "group": "The tertiary action",
+      "meaning": "Fill of the tertiary action under the pointer.",
+      "fallback": "`--accent` (dark: at 50%)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-tertiary-color-hover",
+      "group": "The tertiary action",
+      "meaning": "Text colour of the tertiary action under the pointer and while pressed.",
+      "fallback": "`--accent-foreground`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--action-tertiary-bg-pressed",
+      "group": "The tertiary action",
+      "meaning": "Fill of the tertiary action while pressed.",
+      "fallback": "the hover role; without one, no change",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["active"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "invalid",
+          "states": ["active"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--text-link",
+      "group": "Text",
+      "meaning": "Colour of text that is a link.",
+      "fallback": "`--primary`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["rest", "focus-visible"],
+          "property": "color"
+        },
+        {
+          "case": "button-link",
+          "form": "invalid",
+          "states": ["rest", "focus-visible"],
+          "property": "color"
+        },
+        {
+          "case": "button-link",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--text-link-hover",
+      "group": "Text",
+      "meaning": "Colour of a link under the pointer and while pressed.",
+      "fallback": "no change",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "color"
+        },
+        {
+          "case": "button-link",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--text-disabled",
+      "group": "Text",
+      "meaning": "Colour of disabled text that stands on no fill of its own.",
+      "fallback": "no change (the fade only)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        },
+        {
+          "case": "button-link",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--disabled-bg",
+      "group": "Disabled",
+      "meaning": "Fill of a disabled filled control.",
+      "fallback": "no change (the fade only)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--disabled-color",
+      "group": "Disabled",
+      "meaning": "Text colour on a disabled filled control.",
+      "fallback": "no change (the fade only)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--disabled-border-color",
+      "group": "Disabled",
+      "meaning": "Line of a disabled control.",
+      "fallback": "no change (the fade only)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "border-top-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--invalid-border-color",
+      "group": "Invalid",
+      "meaning": "Line of a control whose value is invalid.",
+      "fallback": "`--destructive`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "button-link",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--focus-line-color",
+      "group": "Focus",
+      "meaning": "Colour of the focus line.",
+      "fallback": "`--ring`",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--focus-line-offset-color",
+      "group": "Focus",
+      "meaning": "Colour of the distance between a control and its focus line.",
+      "fallback": "transparent",
+      "readers": ["button"],
+      "with": {
+        "--focus-line-offset": "2px"
+      },
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        }
+      ],
+      "moves": [
+        {
+          "case": "button-default",
+          "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "button-secondary",
+          "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "button-outline",
+          "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "button-ghost",
+          "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "button-destructive",
+          "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "button-link",
+          "properties": ["outline-offset", "box-shadow"]
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--focus-ring-color",
+      "group": "Focus",
+      "meaning": "Colour of the focus halo.",
+      "fallback": "`--ring` at 50%",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--focus-ring-color-invalid",
+      "group": "Focus",
+      "meaning": "Colour of the focus halo of an invalid control, and of the dangerous action.",
+      "fallback": "`--destructive` at 20% (dark: at 40%)",
+      "readers": ["button"],
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-secondary",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-outline",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-ghost",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-destructive",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-link",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-height",
+      "group": "Controls",
+      "meaning": "Height of a control in its default size.",
+      "fallback": "2.25rem",
+      "readers": ["button"],
+      "test": "47px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-default@icon",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        },
+        {
+          "case": "button-default@icon",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "width"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-height-sm",
+      "group": "Controls",
+      "meaning": "Height of a small control.",
+      "fallback": "2rem",
+      "readers": ["button"],
+      "test": "31px",
+      "shows": [
+        {
+          "case": "button-default@sm",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-height-lg",
+      "group": "Controls",
+      "meaning": "Height of a large control.",
+      "fallback": "2.5rem",
+      "readers": ["button"],
+      "test": "49px",
+      "shows": [
+        {
+          "case": "button-default@lg",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "height"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-radius",
+      "group": "Controls",
+      "meaning": "Corner radius of a control.",
+      "fallback": "`--radius` minus 2px",
+      "readers": ["button"],
+      "test": "13px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-left-radius"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-left-radius"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-left-radius"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-left-radius"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-left-radius"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-left-radius"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-font-size",
+      "group": "Controls",
+      "meaning": "Font size of a control's label.",
+      "fallback": "0.875rem",
+      "readers": ["button"],
+      "test": "15px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "font-size"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "font-size"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "font-size"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "font-size"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "font-size"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "font-size"
+        }
+      ],
+      "moves": [
+        {
+          "case": "button-default",
+          "properties": ["line-height", "width"]
+        },
+        {
+          "case": "button-secondary",
+          "properties": ["line-height", "width"]
+        },
+        {
+          "case": "button-outline",
+          "properties": ["line-height", "width"]
+        },
+        {
+          "case": "button-ghost",
+          "properties": ["line-height", "width"]
+        },
+        {
+          "case": "button-destructive",
+          "properties": ["line-height", "width"]
+        },
+        {
+          "case": "button-link",
+          "properties": ["line-height", "width"]
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-line-height",
+      "group": "Controls",
+      "meaning": "Line height of a control's label.",
+      "fallback": "1.25rem at a font size of 0.875rem",
+      "readers": ["button"],
+      "test": "23px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "line-height"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "line-height"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "line-height"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "line-height"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "line-height"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "line-height"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-border-width",
+      "group": "Controls",
+      "meaning": "Width of the line around a control.",
+      "fallback": "1px",
+      "readers": ["button"],
+      "test": "3px",
+      "shows": [
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-width"
+        }
+      ],
+      "moves": [
+        {
+          "case": "button-outline",
+          "properties": ["width"]
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--control-opacity-disabled",
+      "group": "Controls",
+      "meaning": "Opacity of a disabled control.",
+      "fallback": "0.5",
+      "readers": ["button"],
+      "test": "0.77",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        },
+        {
+          "case": "button-secondary",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        },
+        {
+          "case": "button-outline",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        },
+        {
+          "case": "button-ghost",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        },
+        {
+          "case": "button-destructive",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        },
+        {
+          "case": "button-link",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--focus-ring-width",
+      "group": "Focus",
+      "meaning": "Width of the focus halo.",
+      "fallback": "3px",
+      "readers": ["button"],
+      "test": "5px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--focus-line-width",
+      "group": "Focus",
+      "meaning": "Width of the focus line. With 0px there is no line, only the halo.",
+      "fallback": "0px",
+      "readers": ["button"],
+      "test": "2px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        }
+      ]
+    },
+    {
+      "kind": "measure",
+      "name": "--focus-line-offset",
+      "group": "Focus",
+      "meaning": "Distance between a control and its focus line.",
+      "fallback": "0px",
+      "readers": ["button"],
+      "test": "4px",
+      "shows": [
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "button-default",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "button-secondary",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "button-outline",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "button-ghost",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "button-destructive",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "button-link",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        }
+      ]
+    }
+  ]
+}

@@ -132,7 +132,7 @@ export const CreateSeriesAction = ({ refetch }: CreateSeriesActionProps) => {
               <Button
                 variant="ghost"
                 size="sm"
-                className="w-fit -ml-2 text-muted-foreground"
+                className="w-fit -ml-2 text-muted-foreground hover:text-accent-foreground"
                 onClick={() => setPickedId(null)}
               >
                 <ArrowLeft className="mr-1 h-4 w-4" />

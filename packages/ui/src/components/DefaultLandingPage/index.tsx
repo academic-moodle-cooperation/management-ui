@@ -186,7 +186,7 @@ const HelpLink: FC<{ href: string; icon: LucideIcon; label: string }> = ({
 );
 
 const PrimaryCta: FC<{ href: string; label: string }> = ({ href, label }) => (
-  <Button asChild size="lg" className="gap-2 px-5 font-semibold">
+  <Button asChild size="lg" className="gap-2 px-5 font-semibold has-[>svg]:px-4">
     <a href={href} target="_blank" rel="noopener noreferrer">
       {label}
       <ArrowRight className="size-4" />
@@ -199,7 +199,12 @@ const OutlineCta: FC<{ href: string; label: string; icon?: ReactNode }> = ({
   label,
   icon,
 }) => (
-  <Button asChild variant="outline" size="lg" className="gap-2 px-5 font-semibold">
+  <Button
+    asChild
+    variant="outline"
+    size="lg"
+    className="gap-2 px-5 font-semibold has-[>svg]:px-4"
+  >
     <a href={href} target="_blank" rel="noopener noreferrer">
       {icon}
       {label}
