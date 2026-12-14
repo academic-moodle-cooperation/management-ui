@@ -1,5 +1,12 @@
 # @oc-mui/plugin-system
 
+## 1.4.1
+
+### Patch Changes
+
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- @oc-mui/utils@1.3.1
+
 ## 1.4.0
 
 ### Minor Changes

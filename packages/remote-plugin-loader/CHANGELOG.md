@@ -1,5 +1,13 @@
 # @oc-mui/remote-plugin-loader
 
+## 1.3.1
+
+### Patch Changes
+
+- Updated dependencies [b0aa107]
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/utils@1.3.1
+
 ## 1.3.0
 
 ### Minor Changes

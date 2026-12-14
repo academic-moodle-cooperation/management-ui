@@ -1,5 +1,13 @@
 # @oc-mui/plugin-example
 
+## 1.0.6
+
+### Patch Changes
+
+- Updated dependencies [b0aa107]
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/utils@1.3.1
+
 ## 1.0.5
 
 ### Patch Changes

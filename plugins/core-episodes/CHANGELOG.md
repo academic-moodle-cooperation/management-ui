@@ -1,5 +1,43 @@
 # @oc-mui/plugin-core-episodes
 
+## 1.4.0
+
+### Minor Changes
+
+- dffdc0c: Add `episodesTable.defaultLayout` (`"list"` | `"gallery"`) to choose the view the episodes table opens in. The user's own list/gallery choice is now remembered in the browser and wins over the configured default.
+- 2da3731: Add `episodesTable.showScheduled` to the episodes config (default `true`). Set it to `false` to hide events that are still scheduled (not recorded yet) from the episodes table, for deployments that list upcoming recordings elsewhere. The rows are filtered per page in the browser, since Opencast has no server-side filter that excludes a status.
+
+### Patch Changes
+
+- fb1023f: The episodes table reads the saved layout, sorting and column choices from the browser on its first render, so it no longer briefly shows the default layout before switching to the saved one.
+- 8a89d8a: Episodes list and gallery view now remember shown/hidden columns separately. The list keeps the existing stored choices; the gallery starts from its configured defaults.
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- Updated dependencies [cd68248]
+- Updated dependencies [5be0735]
+- Updated dependencies [dbffd15]
+- Updated dependencies [0f19da1]
+- Updated dependencies [3938b63]
+- Updated dependencies [8c15d98]
+- Updated dependencies [c6a9c8a]
+- Updated dependencies [50c33cf]
+- Updated dependencies [b0aa107]
+- Updated dependencies [c5c3640]
+- Updated dependencies [709cebc]
+- Updated dependencies [bdd4c9b]
+- Updated dependencies [7caa547]
+- Updated dependencies [9d0ff63]
+- Updated dependencies [550983b]
+- Updated dependencies [c53e08f]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/ui-config@2.1.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/i18n@1.3.0
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/router@1.1.5
+  - @oc-mui/store@1.2.1
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/utils@1.3.1
+
 ## 1.3.2
 
 ### Patch Changes

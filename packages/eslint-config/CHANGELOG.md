@@ -1,5 +1,12 @@
 # @oc-mui/eslint-config
 
+## 1.1.4
+
+### Patch Changes
+
+- 0f19da1: Update dependencies to their latest minor and patch releases (`@eslint/js`, `typescript-eslint`, `globals`, `eslint-config-prettier`, `@tanstack/react-query-devtools`, `react-aria`, `react-stately`). No behaviour change.
+- 3938b63: Update dependencies to their latest minor and patch releases (`typescript-eslint`, `eslint-plugin-turbo`, `@tanstack/react-query-devtools`). No behaviour change.
+
 ## 1.1.3
 
 ### Patch Changes

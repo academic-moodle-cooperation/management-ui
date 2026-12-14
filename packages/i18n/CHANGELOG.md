@@ -1,5 +1,16 @@
 # @oc-mui/i18n
 
+## 1.3.0
+
+### Minor Changes
+
+- c6a9c8a: Update `i18next` to version 27, `react-i18next` to version 18 and `i18next-browser-languagedetector` to version 8. The public API of `@oc-mui/i18n` is unchanged. An empty translation value (`""`) keeps rendering as blank: the host now sets `returnEmptyString` explicitly, because i18next 27 would otherwise fall back to the other language or the key.
+
+### Patch Changes
+
+- 50c33cf: Update `i18next-http-backend` to version 4. It uses the browser's own `fetch` and no longer ships a polyfill. No behaviour change.
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+
 ## 1.2.0
 
 ### Minor Changes

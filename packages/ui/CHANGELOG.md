@@ -1,5 +1,37 @@
 # @oc-mui/ui
 
+## 2.2.0
+
+### Minor Changes
+
+- cd68248: New `app.darkMode` setting (default `true`). Set it to `false` to keep the UI in the light appearance and hide the Light/Dark/System toggle in the header. `ThemeModeProvider` takes a matching `darkMode` prop, and `useThemeMode()` now reports `darkModeEnabled`; `setTheme` does nothing while dark mode is off.
+- c53e08f: Declare a cascade layer `ui`, split into `ui.parts` and `ui.style`, between `base` and `plugins`. The layer order is now `theme, base, ui, plugins, components, utilities`; the order of the existing layers among themselves is unchanged. The layer is empty for now, so nothing renders differently. It is where the look of the base components moves to: from there a plugin's stylesheet and a caller's utility class beat a component's own look in every state, without `!important`. Theme Contract 2.2; the version pill on the default landing page reads 2.2.
+
+### Patch Changes
+
+- 5be0735: `DateTimePicker`: the clear button now empties the whole picker (trigger field, selected day and the popover's time field) instead of only the trigger field. The popover's time field shows seconds when the picker has `granularity="second"`, and it takes the accessible name of the picker (`aria-label` or `aria-labelledby`) instead of having none. `jsDate` is documented as a starting value: a later change of the prop is ignored, use `value` and `onChange` to drive the picker from outside.
+- dbffd15: `DateTimePicker`: a picker started with `jsDate` now opens with that day selected in the calendar and that time in the popover's time field; both were empty while the trigger field showed the value. The popover's time field also follows the `hourCycle` prop like the trigger field does, instead of always using the locale's hour cycle. The starting value is not reported through `onJsDateChange`.
+- 0f19da1: Update dependencies to their latest minor and patch releases (`@eslint/js`, `typescript-eslint`, `globals`, `eslint-config-prettier`, `@tanstack/react-query-devtools`, `react-aria`, `react-stately`). No behaviour change.
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- c5c3640: The version pills on the default landing page show the current contract versions again: Manifest 1.2 and Runtime API 1.2 (they read 1.1 and 1.0). The Runtime API pill now follows `PLUGIN_API_VERSION`, and a unit test compares all four pills with the contracts reference.
+- 709cebc: The sidebar no longer shows a navigation entry twice. Entries were keyed by their translated title, and two plugins whose title keys end the same way (for example `nav.title`) shared one placeholder label while their translations loaded, which left a duplicate row behind.
+- 9d0ff63: The `outline` variant of `SidebarMenuButton` shows its 1px line again, at rest and on hover. Its shadow wrapped the sidebar colour tokens in `hsl()`, which is invalid now that the tokens hold complete colours, so the browser dropped the whole declaration.
+- 550983b: Update `tailwind-merge` to version 3, the release line built for Tailwind CSS 4. Class lists that use Tailwind 4 syntax (`w-(--var)`, the trailing `!` modifier) are now merged correctly; in the collapsed sidebar the user menu button loses its extra padding as a result.
+- Updated dependencies [cd68248]
+- Updated dependencies [0f19da1]
+- Updated dependencies [3938b63]
+- Updated dependencies [8c15d98]
+- Updated dependencies [c6a9c8a]
+- Updated dependencies [50c33cf]
+- Updated dependencies [b0aa107]
+- Updated dependencies [bdd4c9b]
+- Updated dependencies [7caa547]
+  - @oc-mui/ui-config@2.1.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/i18n@1.3.0
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/utils@1.3.1
+
 ## 2.1.0
 
 ### Minor Changes

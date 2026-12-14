@@ -1,5 +1,35 @@
 # @oc-mui/plugin-core-upload
 
+## 1.1.6
+
+### Patch Changes
+
+- 44cd16a: Remove the unused `@tanstack/react-table` dependency. The plugin never imported it; tables come from `@oc-mui/ui`.
+- Updated dependencies [cd68248]
+- Updated dependencies [5be0735]
+- Updated dependencies [dbffd15]
+- Updated dependencies [0f19da1]
+- Updated dependencies [3938b63]
+- Updated dependencies [8c15d98]
+- Updated dependencies [c6a9c8a]
+- Updated dependencies [50c33cf]
+- Updated dependencies [b0aa107]
+- Updated dependencies [c5c3640]
+- Updated dependencies [709cebc]
+- Updated dependencies [bdd4c9b]
+- Updated dependencies [7caa547]
+- Updated dependencies [9d0ff63]
+- Updated dependencies [550983b]
+- Updated dependencies [c53e08f]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/i18n@1.3.0
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/router@1.1.5
+  - @oc-mui/store@1.2.1
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/utils@1.3.1
+
 ## 1.1.5
 
 ### Patch Changes
