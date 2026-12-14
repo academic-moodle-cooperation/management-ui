@@ -63,7 +63,7 @@
     "@oc-mui/eslint-config": "workspace:*",
     "@oc-mui/typescript-config": "workspace:*",
     "eslint": "^9.9.0",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "tsup": "^8.5.0",
     "typescript": "~6.0.3",
     "vite": "^8.3.5",
