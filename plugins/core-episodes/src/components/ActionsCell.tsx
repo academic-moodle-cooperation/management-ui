@@ -77,10 +77,6 @@ const DefaultActionsCell: React.FC<ExtendedActionsCellProps> = ({
   const downloadBaseUrl =
     typeof config.downloadBaseUrl === "string" ? config.downloadBaseUrl : undefined;
 
-  // The one delete action: the backend runs the deployment's configured delete
-  // workflow (mui.deleteEvent — typically a trash series, see docs/operate),
-  // hiding the event from regular
-  // users while keeping it recoverable.
   const onDelete = (id: string) => {
     deleteEvent.mutate(
       { eventId: id },
