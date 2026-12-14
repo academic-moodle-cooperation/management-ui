@@ -20,6 +20,8 @@
  *   pr <number> <action>      PR event → status transition in GitLab
  *   pr-sync                   polling variant of `pr`: every PR updated within SINCE
  *   status-to-github          copy status:: GitLab → GitHub, close on done
+ *   staging-sync              move cards between awaiting-staging and testing by
+ *                             whether the build on staging contains their PRs
  *
  * Event-driven (issue / pr) is what GitHub Actions uses; the polling variants
  * (reconcile with SINCE, pr-sync) are for a scheduled job on the planning side,
@@ -31,6 +33,12 @@
  *   GH_PROJECT_TOKEN, GH_PROJECT_NUMBER   optional: also set the Status field
  *                             of that org project (token needs the `project` scope)
  *   SINCE=30m                 reconcile / pr-sync: only items updated in the last 30m (or 2h, 1d)
+ *   STAGING_URL               staging-sync: a page of the deployed shell; the build commit
+ *                             is read from the bundle it loads
+ *   STAGING_COMMIT            staging-sync: the deployed commit, given by hand (wins over
+ *                             STAGING_URL; for builds that do not expose their commit)
+ *   TECHNICAL_ASSIGNEE        staging-sync: GitLab username assigned to `test::technical`
+ *                             cards when they reach testing (the developer checks those)
  *   DRY_RUN=1                 print what would change, write nothing
  *
  * Zero dependencies, Node 22+.
@@ -60,9 +68,9 @@ const STATUS = {
   backlog: "status::backlog",
   planned: "status::planned",
   inProgress: "status::in-progress",
-  // Merged into develop, waiting for the next staging deploy. The deployer
-  // moves the card to testing once the build is on staging.
-  deployToTest: "status::deploy to test",
+  // Merged, not on staging yet. `staging-sync` moves the card to testing once
+  // the build on staging contains the merge, and back if staging loses it.
+  awaitingStaging: "status::awaiting-staging",
   testing: "status::testing",
   review: "status::review",
   deploying: "status::deploying",
@@ -415,23 +423,31 @@ const currentStatus = (glIssue) => glIssue.labels.find(isStatus);
 const TRANSITIONS = {
   prOpened: {
     to: STATUS.inProgress,
-    from: [STATUS.triage, STATUS.backlog, STATUS.planned, STATUS.deployToTest, STATUS.testing, STATUS.review],
+    from: [STATUS.triage, STATUS.backlog, STATUS.planned, STATUS.awaitingStaging, STATUS.testing, STATUS.review],
     note: (pr) => `PR [#${pr.number}](${pr.html_url}) geöffnet von @${pr.user.login} → **In progress**`,
     marker: (pr) => `<!-- pr-event ${pr.number} opened -->`,
   },
   prMerged: {
-    to: STATUS.deployToTest,
+    to: STATUS.awaitingStaging,
     from: [STATUS.triage, STATUS.backlog, STATUS.planned, STATUS.inProgress],
     note: (pr) =>
-      `PR [#${pr.number}](${pr.html_url}) gemerged → **Deploy to test**. Wartet auf den nächsten Staging-Deploy; danach bitte auf Testing schieben. Zuständigkeit wurde geleert.`,
+      `PR [#${pr.number}](${pr.html_url}) gemerged → **Wartet auf Staging**. Sobald der Staging-Build die Änderung enthält, wandert die Karte von selbst nach Testing. Zuständigkeit wurde geleert.`,
     marker: (pr) => `<!-- pr-event ${pr.number} merged -->`,
     clearAssignees: true,
   },
 };
 
+/**
+ * A merge counts only on the branches staging is built from: the default branch
+ * and the release lines (`r/…`). A merge into a collection branch (`next/…`) or
+ * a feature branch leaves the issue in progress; it counts once that branch
+ * itself is merged.
+ */
+const mergeCounts = (pr) => pr.base?.ref === pr.base?.repo?.default_branch || /^r\//.test(pr.base?.ref ?? "");
+
 function ruleForEvent(pr, action) {
   if (["opened", "reopened", "ready_for_review"].includes(action)) return TRANSITIONS.prOpened;
-  if (action === "closed" && pr.merged) return TRANSITIONS.prMerged;
+  if (action === "closed" && pr.merged) return mergeCounts(pr) ? TRANSITIONS.prMerged : null;
   return null;
 }
 
@@ -450,7 +466,13 @@ async function cmdPrSync() {
   log(`pr-sync: ${recent.length} PRs updated since ${since.toISOString()}`);
   for (const pr of recent) {
     if (pr.draft) continue;
-    const rule = pr.merged_at ? TRANSITIONS.prMerged : pr.state === "open" ? TRANSITIONS.prOpened : null;
+    const rule = pr.merged_at
+      ? mergeCounts(pr)
+        ? TRANSITIONS.prMerged
+        : null
+      : pr.state === "open"
+        ? TRANSITIONS.prOpened
+        : null;
     if (!rule) continue;
     await applyPrRule(pr, rule, { checkNotes: true });
   }
@@ -487,6 +509,171 @@ async function applyPrRule(pr, rule, { checkNotes }) {
       });
     });
   }
+}
+
+// ---------------------------------------------------- staging → status
+
+const STAGING_URL = process.env.STAGING_URL ?? "";
+const STAGING_COMMIT = process.env.STAGING_COMMIT ?? "";
+const TECHNICAL_ASSIGNEE = process.env.TECHNICAL_ASSIGNEE ?? "";
+const TECHNICAL_LABEL = "test::technical";
+const MERGED_MARKER = /<!-- pr-event (\d+) merged -->/g;
+
+async function ghMaybe(path) {
+  try {
+    return await gh(path);
+  } catch (e) {
+    if (e.status === 404 || e.status === 422) return null;
+    throw e;
+  }
+}
+
+async function fetchText(url) {
+  let res;
+  try {
+    res = await fetch(url, { redirect: "follow" });
+  } catch (e) {
+    throw new Error(`GET ${url} failed: ${e.message}${e.cause?.code ? ` — ${e.cause.code}` : ""}`);
+  }
+  if (!res.ok) throw new Error(`GET ${url} → ${res.status}`);
+  return res.text();
+}
+
+/**
+ * The commit the deployed build was made from. STAGING_COMMIT wins when set.
+ * Otherwise the shell's bundle carries the commit as a string literal (the
+ * footer shows it), so it is read without a login: load STAGING_URL, follow
+ * its entry scripts, and take the first hex literal that is a commit of this
+ * repository.
+ */
+async function deployedCommit() {
+  if (STAGING_COMMIT) {
+    const commit = await ghMaybe(`repos/${REPO}/commits/${STAGING_COMMIT}`);
+    if (!commit) throw new Error(`STAGING_COMMIT ${STAGING_COMMIT} is not a commit of ${REPO}`);
+    return commit.sha;
+  }
+  if (!STAGING_URL) return null;
+  const page = await fetchText(STAGING_URL);
+  const scripts = [...page.matchAll(/<script[^>]+src="([^"]+\.js)"/g)].map((m) => new URL(m[1], STAGING_URL).href);
+  for (const src of scripts) {
+    const js = await fetchText(src);
+    // The build inlines a short hash (`git rev-parse --short HEAD`); full ones work too.
+    const candidates = new Set(
+      [...js.matchAll(/["'`]([0-9a-f]{7,40})["'`]/g)].map((m) => m[1]).filter((h) => /\d/.test(h) && /[a-f]/.test(h)),
+    );
+    for (const sha of [...candidates].slice(0, 20)) {
+      const commit = await ghMaybe(`repos/${REPO}/commits/${sha}`);
+      if (commit) return commit.sha;
+    }
+  }
+  return null;
+}
+
+const containedCache = new Map();
+/** Is `sha` an ancestor of (or equal to) `head`? */
+async function isContained(sha, head) {
+  const key = `${sha}...${head}`;
+  if (!containedCache.has(key)) {
+    const cmp = await ghMaybe(`repos/${REPO}/compare/${key}?per_page=1`);
+    containedCache.set(key, cmp ? ["ahead", "identical"].includes(cmp.status) : false);
+  }
+  return containedCache.get(key);
+}
+
+const prCache = new Map();
+/**
+ * The merge commits behind an issue: every PR whose merge the mirror recorded
+ * on it (`<!-- pr-event N merged -->`) and that was merged into a branch
+ * staging is built from.
+ */
+async function mergedPrCommits(iid) {
+  const notes = await glAll(`projects/${PID}/issues/${iid}/notes`);
+  const numbers = new Set();
+  for (const note of notes) for (const m of (note.body ?? "").matchAll(MERGED_MARKER)) numbers.add(Number(m[1]));
+  const merges = [];
+  for (const number of numbers) {
+    if (!prCache.has(number)) prCache.set(number, await ghMaybe(`repos/${REPO}/pulls/${number}`));
+    const pr = prCache.get(number);
+    if (pr?.merged_at && pr.merge_commit_sha && mergeCounts(pr)) merges.push({ number, sha: pr.merge_commit_sha });
+  }
+  return merges;
+}
+
+async function missingOnStaging(merges, head) {
+  const missing = [];
+  for (const m of merges) if (!(await isContained(m.sha, head))) missing.push(m.number);
+  return missing;
+}
+
+/**
+ * Cards follow the build on staging: `awaiting-staging` → `testing` once the
+ * deployed commit contains every merge recorded on the issue, and back when a
+ * redeploy no longer contains one of them. Nothing moves when the deployed
+ * commit cannot be read, and issues without a recorded merge are left alone.
+ */
+async function cmdStagingSync() {
+  let head;
+  try {
+    head = await deployedCommit();
+  } catch (e) {
+    return log(`staging-sync: deployed commit not readable, nothing moved — ${e.message}`);
+  }
+  if (!head) return log("staging-sync: no STAGING_URL / STAGING_COMMIT, or no commit in the bundle — nothing moved");
+  const short = head.slice(0, 8);
+  log(`staging-sync: staging runs ${REPO}@${short}`);
+
+  let assigneeId = null;
+  if (TECHNICAL_ASSIGNEE) {
+    const users = await gl(`users?username=${encodeURIComponent(TECHNICAL_ASSIGNEE)}`);
+    assigneeId = users[0]?.id ?? null;
+    if (!assigneeId) console.warn(`staging-sync: no GitLab user ${TECHNICAL_ASSIGNEE}, technical cards stay unassigned`);
+  }
+  const withStatus = (status) => glAll(`projects/${PID}/issues?state=opened&labels=${encodeURIComponent(status)}`);
+  const [waiting, testing] = await Promise.all([withStatus(STATUS.awaitingStaging), withStatus(STATUS.testing)]);
+  let moved = 0;
+
+  for (const issue of waiting) {
+    if (!isMirrorOf(issue.iid, issue.description)) continue;
+    const merges = await mergedPrCommits(issue.iid);
+    if (merges.length === 0) {
+      log(`#${issue.iid}: no recorded merge on a staging branch, left alone`);
+      continue;
+    }
+    if ((await missingOnStaging(merges, head)).length > 0) continue;
+    const technical = issue.labels.includes(TECHNICAL_LABEL);
+    const body = { add_labels: STATUS.testing, assignee_ids: technical && assigneeId ? [assigneeId] : [] };
+    const note = technical
+      ? `Liegt auf Staging (Build \`${short}\`) → **Testing**. Technisch: prüft die Entwicklung, kein fachlicher Test nötig.`
+      : `Liegt auf Staging (Build \`${short}\`) → **Testing**. Bereit zum Test.`;
+    await write(`#${issue.iid}: ${STATUS.awaitingStaging} → ${STATUS.testing} (staging ${short})`, async () => {
+      await gl(`projects/${PID}/issues/${issue.iid}`, { method: "PUT", body });
+      await gl(`projects/${PID}/issues/${issue.iid}/notes`, {
+        method: "POST",
+        body: { body: `${note}\n\n<!-- staging ${head} -->` },
+      });
+    });
+    moved++;
+  }
+
+  for (const issue of testing) {
+    if (!isMirrorOf(issue.iid, issue.description)) continue;
+    const merges = await mergedPrCommits(issue.iid);
+    if (merges.length === 0) continue;
+    const missing = await missingOnStaging(merges, head);
+    if (missing.length === 0) continue;
+    const prs = missing.map((n) => `#${n}`).join(", ");
+    await write(`#${issue.iid}: ${STATUS.testing} → ${STATUS.awaitingStaging} (staging ${short} lacks ${prs})`, async () => {
+      await gl(`projects/${PID}/issues/${issue.iid}`, { method: "PUT", body: { add_labels: STATUS.awaitingStaging } });
+      await gl(`projects/${PID}/issues/${issue.iid}/notes`, {
+        method: "POST",
+        body: {
+          body: `Staging läuft jetzt mit Build \`${short}\`, der PR ${prs} nicht enthält → zurück auf **Wartet auf Staging**. Ein laufender Test wartet am besten, bis die Änderung wieder auf Staging ist.\n\n<!-- staging ${head} -->`,
+        },
+      });
+    });
+    moved++;
+  }
+  log(`staging-sync: ${waiting.length} waiting, ${testing.length} in testing, ${moved} moved`);
 }
 
 // ---------------------------------------------------- status → GitHub
@@ -650,6 +837,7 @@ const commands = {
   pr: () => cmdPr(Number(args[0]), args[1]),
   "pr-sync": cmdPrSync,
   "status-to-github": cmdStatusToGithub,
+  "staging-sync": cmdStagingSync,
 };
 if (!commands[cmd]) {
   console.error(`usage: mirror.mjs <${Object.keys(commands).join("|")}> …`);

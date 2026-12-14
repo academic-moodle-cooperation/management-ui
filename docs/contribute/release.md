@@ -192,15 +192,22 @@ The single home for the product-version model (PR/issue templates link here):
 5. Merge that PR → the action publishes the bumped packages to npm, creates the per-package tags plus the product tag `vNN.x.y`, and cuts a GitHub Release.
 6. Forward-merge the line back toward `develop` so the version bumps flow back.
 
+Where a change goes:
+
+- **Features and ordinary fixes** go to `develop`. They never land on a release line directly; the line receives them through the sync in step 3.
+- **Only an urgent bugfix** for what is already deployed lands on the release line itself, and is forward-merged to `develop` afterwards (see [Bugfixes across multiple release lines](#bugfixes-across-multiple-release-lines)).
+- **Staging is built from the release line**, so `develop` is synced into it before every staging deploy, whether or not a release follows. A change merged into `develop` is therefore not on staging until the next sync and deploy.
+- **Every PR references the issue it works on** with `refs #123`. That keyword is what moves the issue on the planning board, through to `testing` once the build on staging contains it — see [Issue workflow](./issue-workflow.md#status).
+
 ### The preview stage — testing a change before it reaches `develop`
 
-`develop` is what staging runs, so it must only receive changes that have already been looked at. Anything a human should see first goes through the **preview stage**:
+Staging runs the release line, which receives `develop` through a sync before each staging deploy, so `develop` must only receive changes that have already been looked at. Anything a human should see first goes through the **preview stage**:
 
 | Stage | Branch | Environment | Content |
 |---|---|---|---|
 | Development | feature branch, PR | your dev server (`pnpm dev` against the test box) | one change |
 | **Preview** | `preview` | the test box | `develop` plus every open PR labelled `preview` |
-| Staging | `develop` | staging | everything merged and reviewed |
+| Staging | `r/NN.x`, synced from `develop` | staging | everything merged and reviewed |
 | Production | tag `vNN.x.y` on `r/NN.x` | production | released versions only |
 
 `preview` is a **throwaway build target, not a branch anyone works on**: it is regenerated as `develop` (`main` in the plugins repository) plus the PRs that carry the `preview` label, built on the test box, and never merged anywhere. When the test is done, the PR merges into `develop` as usual and the label comes off.
