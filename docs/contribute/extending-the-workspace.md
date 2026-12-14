@@ -20,7 +20,7 @@ Both are picked up automatically — `pnpm-workspace.yaml` globs `packages/*` an
 
 ## Add an app
 
-1. `mkdir apps/<name>` and mirror [`apps/playground`](../../apps/playground) (the minimal standalone app).
+1. `mkdir apps/<name>` and mirror the build setup of [`apps/playground`](../../apps/playground) (`package.json`, `vite.config.ts`, `tsconfig.json`, `src/main.tsx`); leave out its `src/gallery/` and `scripts/`.
 2. Pick a dev port. Taken today: **3000** shell, **3001** playground — port allocation lives in [`packages/vite-config/src/ports.ts`](../../packages/vite-config/src/ports.ts) (3001–3004 are reserved for dev-only apps, in-repo plugin dev servers start after them); add your app to `CORE_APP_NAMES` there rather than hard-coding a port.
 3. Wire up the usual entry: `vite.config.ts`, `index.html`, `src/main.tsx`, `src/App.tsx`.
 4. To surface the app *inside* the shell, register it on the `apps:definitions` extension point from a **plugin** (a route + component) — see [Building a plugin → Extension points](../extend/plugin-guide.md#extension-points). Don't hand-edit a shell route; the registry is the integration path.

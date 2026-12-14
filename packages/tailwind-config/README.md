@@ -30,7 +30,7 @@ export default {
 
 ## What's in the preset
 
-- **CSS-variable colour system** (`shadcn-plugin.ts`) — every colour class resolves to `hsl(var(--token))`. Org themes override the values in `:root`; the class names stay the same. Full token catalog: [`docs/extend/styling.md`](../../docs/extend/styling.md).
+- **CSS-variable colour system** (`shadcn-plugin.ts`) — every colour class resolves to `var(--token)`. The tokens hold complete colours (the defaults are `oklch(...)`), so the preset does not wrap them in a colour function; opacity modifiers such as `bg-primary/50` still work. Org themes override the values in `:root`; the class names stay the same. Full token catalog: [`docs/extend/styling.md`](../../docs/extend/styling.md).
 - **`darkMode: "class"`** and **animations** — `tailwindcss-animate` plus the `bouncing-loader` keyframe used by `@oc-mui/ui`'s loaders (`shadcn-preset.ts`).
 - **Container utilities** — centred, `2rem` padding, `2xl` breakpoint at 1400 px (`shadcn-plugin.ts`).
 

@@ -303,7 +303,13 @@ export type DateTimePickerRef = {
 const DateTimePicker = React.forwardRef<
   DateTimePickerRef,
   DatePickerStateOptions<DateValue> & {
+    /**
+     * The starting value of the picker, read once when it mounts; a later
+     * change of this prop is ignored. To drive the value from outside, use
+     * `value` and `onChange`.
+     */
     jsDate?: Date | null;
+    /** Called with every complete value the user picks or types; not called when the value is cleared. */
     onJsDateChange?: (date: Date) => void;
     showClearButton?: boolean;
   }
@@ -313,7 +319,25 @@ const DateTimePicker = React.forwardRef<
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [jsDatetime, setJsDatetime] = useState(jsDate || null);
 
-  const state = useDatePickerState(props);
+  // `jsDate` is the starting value of the whole picker, not only of the
+  // trigger field: without it the calendar and the time field in the popover
+  // open empty. A picker without a time granularity stays date-only.
+  const [initialValue] = useState<DateValue | undefined>(() => {
+    if (!jsDate || props.value !== undefined || props.defaultValue !== undefined) {
+      return undefined;
+    }
+    const parsed = fromDate(jsDate, getLocalTimeZone());
+    return props.granularity && props.granularity !== "day"
+      ? toCalendarDateTime(parsed)
+      : toCalendarDate(parsed);
+  });
+  // The value the effect below last saw: the starting value is not a change.
+  const reportedValue = useRef(initialValue?.toString());
+
+  const state = useDatePickerState({
+    ...props,
+    ...(initialValue !== undefined && { defaultValue: initialValue }),
+  });
 
   useImperativeHandle(ref, () => ({
     divRef: divRef.current,
@@ -350,12 +374,24 @@ const DateTimePicker = React.forwardRef<
      * If user types datetime, it will be a null value until we get the correct datetime.
      * This is controlled by react-aria.
      **/
-    if (state.value) {
+    if (state.value && state.value.toString() !== reportedValue.current) {
+      reportedValue.current = state.value.toString();
       const date = parseDateTime(state.value.toString()).toDate(getLocalTimeZone());
       setJsDatetime(date);
       onJsDateChange?.(date);
     }
   }, [state.value, onJsDateChange]);
+
+  // The clear button empties the whole picker: the trigger field, the selected
+  // day and the time field. Picking the same value again is a change again.
+  const clear = () => {
+    reportedValue.current = undefined;
+    state.setValue(null);
+    setJsDatetime(null);
+  };
+
+  // The time field has no visible label; it takes the name of the picker.
+  const ariaProps = props as { "aria-label"?: string; "aria-labelledby"?: string };
   return (
     <div
       {...groupProps}
@@ -388,6 +424,16 @@ const DateTimePicker = React.forwardRef<
             {state.hasTime && (
               <TimeField
                 value={state.timeValue}
+                // Seconds only when the picker has them, as in the trigger field.
+                {...(state.granularity !== "day" && { granularity: state.granularity })}
+                {...(ariaProps["aria-label"] !== undefined && {
+                  "aria-label": ariaProps["aria-label"],
+                })}
+                {...(ariaProps["aria-labelledby"] !== undefined && {
+                  "aria-labelledby": ariaProps["aria-labelledby"],
+                })}
+                // The same hour cycle as the trigger field: the caller's, else the locale's.
+                {...(props.hourCycle !== undefined && { hourCycle: props.hourCycle })}
                 onChange={(value) => state.setTimeValue(value as TimeValue)}
               />
             )}
@@ -398,7 +444,7 @@ const DateTimePicker = React.forwardRef<
       <div className={cn("-ml-2 mr-2 h-5 w-5", !showClearButton && "hidden")}>
         <X
           className={cn("h-5 w-5 cursor-pointer text-primary/30", !jsDatetime && "hidden")}
-          onClick={() => setJsDatetime(null)}
+          onClick={clear}
         />
       </div>
     </div>

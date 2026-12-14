@@ -201,6 +201,7 @@ function sidebar() {
       [
         { text: "Full local setup", link: "/contribute/local-backend" },
         { text: "Testing", link: "/contribute/testing" },
+        { text: "Proving the look is unchanged", link: "/contribute/visual-proof" },
         { text: "CI", link: "/contribute/ci" },
         { text: "Releases", link: "/contribute/release" },
         { text: "Adding a package or app", link: "/contribute/extending-the-workspace" },
@@ -234,6 +235,10 @@ function sidebar() {
           {
             text: "003 — Shell plus core plugins",
             link: "/reference/decisions/003-shell-plus-core-plugins",
+          },
+          {
+            text: "004 — Component look as a role stylesheet",
+            link: "/reference/decisions/004-component-look-as-role-stylesheet",
           },
         ],
       },

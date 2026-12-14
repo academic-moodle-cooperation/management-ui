@@ -56,7 +56,7 @@ The shell reads `public/config.json` at boot. Production deployments mount their
 
 - Not a feature app. Use a plugin.
 - Not published to npm — it's a deployable bundle.
-- Not the playground. The playground at [`apps/playground/`](../playground/) is the dev-only single-plugin sandbox.
+- Not the playground. The playground at [`apps/playground/`](../playground/) is the dev-only sandbox: it hosts the component gallery, and is meant to run a single plugin in isolation later.
 
 ## See also
 

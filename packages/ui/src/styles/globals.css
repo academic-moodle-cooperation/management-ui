@@ -29,8 +29,18 @@
    stay in an unlayered `:root {}` below — unlayered declarations beat every
    cascade layer, so the host theme survives even though a plugin ships its own
    default Tailwind theme into `@layer plugins`. Move them into `@theme`/a layer
-   and a plugin's defaults would start overriding the host's. */
-@layer theme, base, plugins, components, utilities;
+   and a plugin's defaults would start overriding the host's.
+
+   The `ui` layer is where the look of the base components lives once a
+   component's look is a stylesheet (docs/reference/decisions/004). It sits
+   ABOVE `base`, so the preflight reset does not reach a component, and BELOW
+   `plugins`, so a class from a plugin and a utility class from a caller beat a
+   component's own look in every state, without `!important`. It has two parts,
+   in this order: `ui.parts` holds one stylesheet per component, `ui.style`
+   holds an optional style that reshapes single components and therefore has to
+   beat them. */
+@layer theme, base, ui, plugins, components, utilities;
+@layer ui.parts, ui.style;
 
 @import "tailwindcss";
 @plugin "tailwindcss-animate";
@@ -137,8 +147,12 @@
   --info-foreground: oklch(0.984 0.004 210.12);
 
   /* Themeable design tokens (themes can override these) */
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-sans:
+    "Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
   --font-heading: var(--font-sans);
   --spacing-tight: 0.5rem;
   --spacing-normal: 0.75rem;

@@ -22,6 +22,8 @@ import { useTranslation } from "@oc-mui/i18n";
 import { Icons } from "../icons";
 import { Button, Tabs, TabsList, TabsTrigger } from "../ui";
 
+import { CONTRACT_VERSIONS } from "./contractVersions";
+
 import type { LucideIcon } from "lucide-react";
 import type { CSSProperties, FC, ReactNode } from "react";
 
@@ -238,10 +240,10 @@ const DefaultLandingPage: FC = () => {
 
   const metaPills: { label?: string; value: string }[] = [
     { value: `v${APP_VERSION}` },
-    { label: "Manifest", value: "1.1" },
-    { label: "Runtime API", value: "1.0" },
-    { label: "Theme", value: "2.1" },
-    { label: "Config", value: "1.0" },
+    { label: "Manifest", value: CONTRACT_VERSIONS.manifest },
+    { label: "Runtime API", value: CONTRACT_VERSIONS.runtimeApi },
+    { label: "Theme", value: CONTRACT_VERSIONS.theme },
+    { label: "Config", value: CONTRACT_VERSIONS.config },
     { label: "ECL", value: "2.0" },
   ];
 

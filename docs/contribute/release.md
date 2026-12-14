@@ -164,6 +164,15 @@ Modeled on the Opencast project's GitFlow-style branching. Two branch roles matt
 
 There is no `main` branch: `develop` collects, the `r/NN.x` lines ship.
 
+### Collection branches for a breaking change in several steps
+
+A change that is breaking as a whole and too large for one pull request is collected on a branch named **`next/<topic>-<major>`** (for example `next/ui-3.0`) instead of on `develop`. It keeps `develop` releasable while the steps land one by one: a half-finished major on `develop` would ship with the next sync into a release line.
+
+- **It is cut from `develop`** and deleted after its one closing merge back into `develop`. Nothing is released from it, and it must not start with `r/`: the release, forward-merge and guard workflows react to `r/**`.
+- **Each step is a pull request into the collection branch**, with its changeset, exactly as it would be into `develop`. The same checks run there: `test.yml`, `changeset.yml`, `preview-packages.yml` and `sdk-publish.yml` list `next/**` next to `develop` and `r/**`. The changesets pile up on the branch and are consumed by the first release after the closing merge.
+- **`develop` is merged into it** before a step's pull request is opened, after a step's pull request is merged, and at least once a week. Always a merge commit, never a rebase or a squash: open step branches build on its history. CI is run again after every such merge before anything else is merged, because two changes that are green on their own can break the lockfile together.
+- **The closing merge** `next/<topic>-<major>` into `develop` is an ordinary pull request with a merge commit. Merge `develop` into the branch once more right before it, so the pull request shows only the collected change.
+
 ### Release lines and the product version
 
 The single home for the product-version model (PR/issue templates link here):

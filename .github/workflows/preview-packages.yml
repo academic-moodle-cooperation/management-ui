@@ -28,7 +28,7 @@ name: Preview packages (pkg.pr.new)
 on:
   workflow_dispatch:
   pull_request:
-    branches: [develop, "r/**"]
+    branches: [develop, "r/**", "next/**"]
     paths:
       - "packages/**"
       - "plugins/**"

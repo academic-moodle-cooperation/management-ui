@@ -1,8 +1,4 @@
 /* eslint-disable */
-/** Internal type. DO NOT USE DIRECTLY. */
-type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
-/** Internal type. DO NOT USE DIRECTLY. */
-export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 import type { UseQueryResult, UseSuspenseQueryResult} from "@tanstack/react-query";
 import { useQuery, useSuspenseQuery, useMutation, type UseQueryOptions, type UseSuspenseQueryOptions, type UseMutationOptions } from '@tanstack/react-query';
 import { fetchData } from './fetcher';
@@ -945,6 +941,10 @@ export type UserList = {
   totalCount: Scalars['Long']['output'];
 };
 
+/** Internal type. DO NOT USE DIRECTLY. */
+type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+/** Internal type. DO NOT USE DIRECTLY. */
+export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 export type MuiCurrentUserFieldsFragment = { __typename: 'CurrentUser' };
 
 export type MuiUserFieldsFragment = { __typename: 'User' };

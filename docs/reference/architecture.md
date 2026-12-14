@@ -112,7 +112,7 @@ To customize an auto-generated shadcn component, copy it to `src/components/cust
 | Source | Path |
 |--------|------|
 | The shell that hosts everything | [`apps/shell/`](../../apps/shell/) |
-| The shared playground for plugin previews | [`apps/playground/`](../../apps/playground/) |
+| The playground: the component gallery today, plugin previews later | [`apps/playground/`](../../apps/playground/) |
 | The plugin runtime | [`packages/plugin-system/`](../../packages/plugin-system/) |
 | Theme tokens | [`packages/ui/src/styles/globals.css`](../../packages/ui/src/styles/globals.css) |
 | Plugin manifest schema | [`packages/plugin-system/src/schemas/plugin.schema.json`](../../packages/plugin-system/src/schemas/plugin.schema.json) |

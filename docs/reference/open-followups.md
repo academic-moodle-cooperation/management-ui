@@ -307,9 +307,10 @@ exports (this PR).
 - **Real license check in CI** — [`scripts/check-licenses.js`](../../scripts/check-licenses.js)
   is a basic allowlist script that is currently wired to no npm script and no CI
   job; either wire it up or replace it with a maintained checker.
-- **Major-version migrations** (each its own PR): `i18next` 23→26 + `react-i18next`
-  (also clears the last *runtime* `pnpm audit` item, `i18next-http-backend`),
-  `zustand` 4→5. ✅ `vite` 6→8, `typescript` 5→6 and
+- **Major-version migrations** (each its own PR): `zustand` 4→5. ✅ `i18next`
+  23→27 with `react-i18next` 14→18 and the browser language detector 7→8 landed
+  together (the three only install as a set); `i18next-http-backend` 2→4 landed
+  just before. ✅ `vite` 6→8, `typescript` 5→6 and
   `jsdom` 27→30 landed 2026-11-02 (#469, #480, #470). ✅ `react-day-picker` 8→10
   (replacing Dependabot's #551) shipped as an `@oc-mui/ui` minor: `Calendar` and
   `DatePicker` now expose their own prop types, so later majors of the library
