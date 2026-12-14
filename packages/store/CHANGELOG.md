@@ -1,5 +1,11 @@
 # @oc-mui/store
 
+## 1.2.1
+
+### Patch Changes
+
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+
 ## 1.2.0
 
 ### Minor Changes
