@@ -121,16 +121,11 @@ The Shared Runtime Dependencies contract (`@oc-mui/plugin-system`'s `SHARED_RUNT
 
 - **When to revisit**: the JAR residual when the backend `plugins.json` producer is next touched (Opencast-side); the table drift at the next `@oc-mui/plugin-system` major.
 
-### 5.4 Deep-link return after SSO login
+### 5.4 ✅ Done — Deep-link return after SSO login
 
-The shell-native password-login form returns the user to the exact route they first requested (it owns the post-login navigation). The **SSO** path can't: `createLoginRoute` redirects to `auth.loginUrl` verbatim, and the IdP returns the user to whatever return target is encoded in that URL (Shibboleth `target=`, OIDC `redirect_uri`, …) — typically the static app root, not the deep route.
+The shell-native password-login form always returned the user to the exact route they first requested. The **SSO** path could not: `createLoginRoute` redirects to `auth.loginUrl` verbatim, and the IdP returns the user to the return target encoded in that URL, typically the app root.
 
-To support deep-link return after SSO we'd need to inject the attempted path into the IdP's return param, which means knowing **which param** each IdP uses. Options:
-
-- Add an optional `auth.loginRedirectParam` (e.g. `"target"`) to the config schema (additive → minor); when set, `createLoginRoute` appends `&<param>=<encoded attempted path>` to `loginUrl`.
-- Or leave it as-is — landing on the app root after SSO is acceptable for most deployments.
-
-- **When to revisit**: only if an org asks for exact-route return after SSO. Detail: SSO branch of [`packages/router/src/auth/createAuthRoutes.tsx`](../../packages/router/src/auth/createAuthRoutes.tsx).
+✅ **Done.** Instead of an IdP-specific return parameter, the login route remembers the requested path in `sessionStorage` before the hand-off, and `AuthInitializer` goes on to it on the first signed-in load (only paths inside the app, at most 10 minutes old, used once). See [`returnTarget.ts`](../../packages/router/src/auth/returnTarget.ts). An optional `auth.loginRedirectParam` that hands the path to the IdP itself stays possible if a deployment needs it across tabs.
 
 ### 5.5 ✅ Done — Auth-error screen no longer dumps the raw GraphQL error
 
