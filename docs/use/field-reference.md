@@ -45,7 +45,7 @@ These are the fields in the **Series Info** panel, and the same set appears in t
 
 | Field | What it holds | Read-only by default |
 |---|---|---|
-| **Title** | The series name. Required — a series cannot be created without one. | no |
+| **Title** | The series name. Required — a series cannot be created without one. At most 255 characters. | no |
 | **Description** | Free text about the series. | no |
 | **Organizer** | Who runs the series. Shown as **Creator** in the series table — same value, two labels. | **yes** |
 | **Contributors** | Everyone else involved. Several entries, separated by commas or new lines. | no |
