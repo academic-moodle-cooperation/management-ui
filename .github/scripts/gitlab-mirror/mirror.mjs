@@ -20,8 +20,9 @@
  *   pr <number> <action>      PR event → status transition in GitLab
  *   pr-sync                   polling variant of `pr`: every PR updated within SINCE
  *   status-to-github          copy status:: GitLab → GitHub, close on done
- *   staging-sync              move cards between awaiting-staging and testing by
- *                             whether the build on staging contains their PRs
+ *   staging-sync              move cards from awaiting-staging to ready-to-test
+ *                             (`test::technical` ones to testing) once the build on
+ *                             staging contains their PRs, and back when it no longer does
  *
  * Event-driven (issue / pr) is what GitHub Actions uses; the polling variants
  * (reconcile with SINCE, pr-sync) are for a scheduled job on the planning side,
@@ -38,7 +39,9 @@
  *   STAGING_COMMIT            staging-sync: the deployed commit, given by hand (wins over
  *                             STAGING_URL; for builds that do not expose their commit)
  *   TECHNICAL_ASSIGNEE        staging-sync: GitLab username assigned to `test::technical`
- *                             cards when they reach testing (the developer checks those)
+ *                             cards, which then skip ready-to-test and go straight to
+ *                             testing (the developer checks those). Unset or unknown:
+ *                             they go to ready-to-test unassigned like every other card
  *   DRY_RUN=1                 print what would change, write nothing
  *
  * Zero dependencies, Node 22+.
@@ -68,9 +71,14 @@ const STATUS = {
   backlog: "status::backlog",
   planned: "status::planned",
   inProgress: "status::in-progress",
-  // Merged, not on staging yet. `staging-sync` moves the card to testing once
-  // the build on staging contains the merge, and back if staging loses it.
+  // Merged, not on staging yet. `staging-sync` moves the card to ready-to-test
+  // (`test::technical` cards to testing) once the build on staging contains the
+  // merge, and back here if staging loses it.
   awaitingStaging: "status::awaiting-staging",
+  // On staging, nobody testing yet. Testers pick from here: they assign
+  // themselves and move the card to testing by hand.
+  readyToTest: "status::ready-to-test",
+  // A test is running; the tester is the assignee.
   testing: "status::testing",
   review: "status::review",
   deploying: "status::deploying",
@@ -423,7 +431,15 @@ const currentStatus = (glIssue) => glIssue.labels.find(isStatus);
 const TRANSITIONS = {
   prOpened: {
     to: STATUS.inProgress,
-    from: [STATUS.triage, STATUS.backlog, STATUS.planned, STATUS.awaitingStaging, STATUS.testing, STATUS.review],
+    from: [
+      STATUS.triage,
+      STATUS.backlog,
+      STATUS.planned,
+      STATUS.awaitingStaging,
+      STATUS.readyToTest,
+      STATUS.testing,
+      STATUS.review,
+    ],
     note: (pr) => `PR [#${pr.number}](${pr.html_url}) geöffnet von @${pr.user.login} → **In progress**`,
     marker: (pr) => `<!-- pr-event ${pr.number} opened -->`,
   },
@@ -431,7 +447,7 @@ const TRANSITIONS = {
     to: STATUS.awaitingStaging,
     from: [STATUS.triage, STATUS.backlog, STATUS.planned, STATUS.inProgress],
     note: (pr) =>
-      `PR [#${pr.number}](${pr.html_url}) gemerged → **Wartet auf Staging**. Sobald der Staging-Build die Änderung enthält, wandert die Karte von selbst nach Testing. Zuständigkeit wurde geleert.`,
+      `PR [#${pr.number}](${pr.html_url}) gemerged → **Wartet auf Staging**. Sobald der Staging-Build die Änderung enthält, wandert die Karte von selbst nach Ready to test. Zuständigkeit wurde geleert.`,
     marker: (pr) => `<!-- pr-event ${pr.number} merged -->`,
     clearAssignees: true,
   },
@@ -606,10 +622,14 @@ async function missingOnStaging(merges, head) {
 }
 
 /**
- * Cards follow the build on staging: `awaiting-staging` → `testing` once the
- * deployed commit contains every merge recorded on the issue, and back when a
- * redeploy no longer contains one of them. Nothing moves when the deployed
- * commit cannot be read, and issues without a recorded merge are left alone.
+ * Cards follow the build on staging: `awaiting-staging` → `ready-to-test` once
+ * the deployed commit contains every merge recorded on the issue; testers pick
+ * from there and move the card to `testing` themselves. `test::technical` cards
+ * go straight to `testing`, assigned to TECHNICAL_ASSIGNEE (the developer tests
+ * them). Cards in `ready-to-test` or `testing` go back to `awaiting-staging`
+ * when a redeploy no longer contains one of their merges. Nothing moves when
+ * the deployed commit cannot be read, and issues without a recorded merge are
+ * left alone.
  */
 async function cmdStagingSync() {
   let head;
@@ -626,10 +646,14 @@ async function cmdStagingSync() {
   if (TECHNICAL_ASSIGNEE) {
     const users = await gl(`users?username=${encodeURIComponent(TECHNICAL_ASSIGNEE)}`);
     assigneeId = users[0]?.id ?? null;
-    if (!assigneeId) console.warn(`staging-sync: no GitLab user ${TECHNICAL_ASSIGNEE}, technical cards stay unassigned`);
+    if (!assigneeId) console.warn(`staging-sync: no GitLab user ${TECHNICAL_ASSIGNEE}, technical cards go to ready-to-test`);
   }
   const withStatus = (status) => glAll(`projects/${PID}/issues?state=opened&labels=${encodeURIComponent(status)}`);
-  const [waiting, testing] = await Promise.all([withStatus(STATUS.awaitingStaging), withStatus(STATUS.testing)]);
+  const [waiting, ready, testing] = await Promise.all([
+    withStatus(STATUS.awaitingStaging),
+    withStatus(STATUS.readyToTest),
+    withStatus(STATUS.testing),
+  ]);
   let moved = 0;
 
   for (const issue of waiting) {
@@ -641,11 +665,15 @@ async function cmdStagingSync() {
     }
     if ((await missingOnStaging(merges, head)).length > 0) continue;
     const technical = issue.labels.includes(TECHNICAL_LABEL);
-    const body = { add_labels: STATUS.testing, assignee_ids: technical && assigneeId ? [assigneeId] : [] };
-    const note = technical
-      ? `Liegt auf Staging (Build \`${short}\`) → **Testing**. Technisch: prüft die Entwicklung, kein fachlicher Test nötig.`
-      : `Liegt auf Staging (Build \`${short}\`) → **Testing**. Bereit zum Test.`;
-    await write(`#${issue.iid}: ${STATUS.awaitingStaging} → ${STATUS.testing} (staging ${short})`, async () => {
+    // The developer tests technical cards, so they skip the testers' column when there is someone to assign.
+    const direct = technical && assigneeId;
+    const to = direct ? STATUS.testing : STATUS.readyToTest;
+    const body = { add_labels: to, assignee_ids: direct ? [assigneeId] : [] };
+    const hint = technical
+      ? "Technisch: prüft die Entwicklung, kein fachlicher Test nötig."
+      : "Wer testet, setzt die Zuständigkeit auf sich und zieht die Karte nach Testing.";
+    const note = `Liegt auf Staging (Build \`${short}\`) → **${direct ? "Testing" : "Ready to test"}**. ${hint}`;
+    await write(`#${issue.iid}: ${STATUS.awaitingStaging} → ${to} (staging ${short})`, async () => {
       await gl(`projects/${PID}/issues/${issue.iid}`, { method: "PUT", body });
       await gl(`projects/${PID}/issues/${issue.iid}/notes`, {
         method: "POST",
@@ -655,14 +683,15 @@ async function cmdStagingSync() {
     moved++;
   }
 
-  for (const issue of testing) {
+  for (const issue of [...ready, ...testing]) {
     if (!isMirrorOf(issue.iid, issue.description)) continue;
     const merges = await mergedPrCommits(issue.iid);
     if (merges.length === 0) continue;
     const missing = await missingOnStaging(merges, head);
     if (missing.length === 0) continue;
     const prs = missing.map((n) => `#${n}`).join(", ");
-    await write(`#${issue.iid}: ${STATUS.testing} → ${STATUS.awaitingStaging} (staging ${short} lacks ${prs})`, async () => {
+    const from = currentStatus(issue);
+    await write(`#${issue.iid}: ${from} → ${STATUS.awaitingStaging} (staging ${short} lacks ${prs})`, async () => {
       await gl(`projects/${PID}/issues/${issue.iid}`, { method: "PUT", body: { add_labels: STATUS.awaitingStaging } });
       await gl(`projects/${PID}/issues/${issue.iid}/notes`, {
         method: "POST",
@@ -673,7 +702,9 @@ async function cmdStagingSync() {
     });
     moved++;
   }
-  log(`staging-sync: ${waiting.length} waiting, ${testing.length} in testing, ${moved} moved`);
+  log(
+    `staging-sync: ${waiting.length} waiting, ${ready.length} ready to test, ${testing.length} in testing, ${moved} moved`,
+  );
 }
 
 // ---------------------------------------------------- status → GitHub
