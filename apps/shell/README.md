@@ -36,7 +36,8 @@ apps/shell/
 │   │   └── sharedDepsGate.ts               Shared-dependency major check gating JAR/.local-plugins loads
 │   ├── shared/
 │   │   └── sharedModules.ts                window.__SHARED_MODULES__ wiring
-│   ├── loadPlugins.ts                      Built-in plugin loader + namespace filter
+│   ├── bundledPlugins.ts                   Lists the plugins bundled via @oc-mui/plugins
+│   ├── loadPlugins.ts                      The load gates and the two-phase loop (pure, unit-tested)
 │   └── themes/
 │       └── default.css                     Default org theme (token overrides)
 ├── public/                                 Static assets served at /management-ui/
@@ -50,7 +51,7 @@ The Vite dev server proxies backend paths (`/admin-ng`, `/info`, `/graphql`, etc
 
 ## Configuration
 
-The shell reads `public/config.json` at boot. Production deployments mount their own `config.json` over the bundled default. Plugin slices live under `config.plugins[id]`. Full layer model: [`docs/reference/configuration.md`](../../docs/reference/configuration.md).
+The shell reads `public/config.json` at boot. Production deployments mount their own `config.json` over the bundled default. Plugin settings live under `config.plugins[<id>]`; the runtime switch is `config.plugins[<namespace>].enabled`. Full layer model: [`docs/reference/configuration.md`](../../docs/reference/configuration.md).
 
 ## What it isn't
 

@@ -6,7 +6,7 @@ Plugin CSS is imported into the host's `plugins` cascade layer (`@import … lay
 
 ## Who uses it
 
-- **`@oc-mui/shell`** – Loads JAR plugins (backend-derived URLs) after built-in plugins. Uses `loadJarPlugins()` from the shell's `jarPluginLoader` and `loadAndRegister(url, manager, { skipUrlValidation: true })` from this package.
+- **`@oc-mui/shell`** – Loads JAR plugins (backend-derived URLs) and, in dev, `.local-plugins` after built-in plugins. Uses `loadJarPlugins()` from the shell's `jarPluginLoader` and `loadAndRegister(url, manager, { skipUrlValidation: true, registerAfter })` from this package.
 - **admin-marketplace** – Loads registry and local plugins. Validates URL and version first, then calls this package’s `loadAndRegister`. Persistence and security stay in the marketplace plugin.
 
 ## API
@@ -23,8 +23,11 @@ Loads the plugin at `url`, transforms it, and registers it with `manager`.
   - `skipUrlValidation` – Caller has already validated the URL (e.g. core for JAR URLs). This package does not validate URLs; the flag is for API clarity.
   - `skipPluginNames` – `Set` of plugin names to load but **not** register; the plugin object is still returned in `LoadResult.plugin` so the caller can keep it for discovery (e.g. the marketplace's "disabled" list).
   - `integrity` – SRI-style hash (`sha256-|sha384-|sha512-<base64>`) the fetched bytes must match. It is checked on the raw bytes before any transform or import; a mismatch or a malformed value aborts the load.
+  - `registerAfter` – A promise to wait for before the plugin's side effects (GraphQL fragments, stylesheet, `manager.register`). The bundle is still fetched and imported straight away. Pass each call the previous call's promise to fetch several plugins in parallel and register them in a fixed order; a rejection only ends the wait. The shell does this within each load batch.
 
 Returns a `Promise<LoadResult>` with `{ success, pluginId?, error?, warnings, skipped?, plugin? }` — `skipped` is true when the name was in `skipPluginNames`, and `plugin` is the loaded `Plugin` object (always set on success, even when skipped).
+
+The promise resolves only after the plugin has finished initializing: when `initialize()` is async, `loadAndRegister` waits for it. A synchronous throw from `initialize()` is a failed load (`success: false`, the plugin is not registered). A rejected async `initialize()` is logged as a warning and added to `warnings`, with `success: true`, because the plugin is registered by the time it rejects. A plugin whose async `initialize()` never settles holds the caller until it does.
 
 The host app must call `exposeSharedModules()` (e.g. in `main.tsx`) so `window.__SHARED_MODULES__` is set before loading remote plugins.
 

@@ -13,6 +13,11 @@ import { stubShellBoot } from "./_mock-backend";
  * the JAR and .local-plugins paths, not just for bundled plugins, and a
  * tab-scoped preview passes it. What counts is whether the shell fetches a remote plugin at all,
  * so the specs serve stub modules and record which ones were requested.
+ *
+ * The same harness covers how the two remote paths load: a config plugin's
+ * async initialize() is waited for, the overlays of one batch merge in
+ * manifest order, and the gates read the manifest's namespace. The pure gate
+ * logic has unit tests of its own in apps/shell/src/loadPlugins.test.ts.
  */
 
 type AppConfig = typeof defaultConfig;
@@ -23,17 +28,41 @@ interface RemoteModule {
   type?: string;
   /** Registered on `app:config` when the module initializes. */
   overlay?: Record<string, unknown>;
+  /** Make initialize() async: wait this long, then register the overlay. */
+  initDelayMs?: number;
+  /** Make initialize() async and reject after the wait. */
+  initRejects?: boolean;
+  /** Hold the module's response this long. */
+  fetchDelayMs?: number;
+  /** The name the module gives itself, if not `<namespace>:<type>`. */
+  runtimeName?: string;
 }
 
-const moduleSource = ({ file, namespace, type, overlay }: RemoteModule): string => `export default {
-  name: ${JSON.stringify(`${namespace ?? file}:${type ?? "app"}`)},
+const moduleName = ({ file, namespace, type, runtimeName }: RemoteModule): string =>
+  runtimeName ?? `${namespace ?? file}:${type ?? "app"}`;
+
+const moduleSource = (module: RemoteModule): string => {
+  const { overlay, initDelayMs, initRejects } = module;
+  const name = moduleName(module);
+  // A namespaced id: after an await the manager no longer prefixes it.
+  const register = overlay
+    ? `manager.registerObject("app:config", ${JSON.stringify(`${name}:overlay`)}, ${JSON.stringify(overlay)});`
+    : "";
+  const isAsync = initDelayMs !== undefined || initRejects;
+  const body = isAsync
+    ? `await new Promise((resolve) => setTimeout(resolve, ${initDelayMs ?? 0}));
+    ${initRejects ? `throw new Error("config backend unreachable");` : register}`
+    : register;
+  return `export default {
+  name: ${JSON.stringify(name)},
   version: "1.0.0",
-  initialize(manager) {
-    ${overlay ? `manager.registerObject("app:config", "overlay", ${JSON.stringify(overlay)});` : ""}
+  ${isAsync ? "async " : ""}initialize(manager) {
+    ${body}
   },
   activate() {},
   deactivate() {},
 };`;
+};
 
 const jsonBody = (body: unknown) => ({
   status: 200,
@@ -109,7 +138,11 @@ const setTabList = (page: Page, key: string, namespaces: string[]) =>
     [key, namespaces] as const,
   );
 
-/** Boot the shell with `modules` on `path`; resolves to the files it fetched. */
+/**
+ * Boot the shell with `modules` on `path`; resolves to the files it fetched.
+ * Fails when a file is fetched twice: the shell loads once, however often the
+ * merged config changes while it does.
+ */
 async function bootAndListFetched(
   page: Page,
   path: LoadPath,
@@ -117,13 +150,16 @@ async function bootAndListFetched(
   modules: RemoteModule[],
 ): Promise<string[]> {
   const fetched = new Set<string>();
+  const fetchedTwice = new Set<string>();
 
   await stubShellBoot(page, config);
   await path.serveList(page, modules);
   for (const module of modules) {
     // The loader adds a cache-busting query on local hosts.
-    await page.route(`**${path.moduleUrl(module)}*`, (route) => {
+    await page.route(`**${path.moduleUrl(module)}*`, async (route) => {
+      if (fetched.has(module.file)) fetchedTwice.add(module.file);
       fetched.add(module.file);
+      if (module.fetchDelayMs) await new Promise((resolve) => setTimeout(resolve, module.fetchDelayMs));
       return route.fulfill({
         status: 200,
         contentType: "application/javascript",
@@ -135,6 +171,7 @@ async function bootAndListFetched(
   await page.goto("/management-ui/");
   // The shell renders its children only after every load phase has finished.
   await expect(page.getByRole("link", { name: /home/i })).toBeVisible({ timeout: 15_000 });
+  expect([...fetchedTwice]).toEqual([]);
   return [...fetched].sort();
 }
 
@@ -284,6 +321,87 @@ for (const path of LOAD_PATHS) {
         { file: "acme", namespace: "acme", type: "app" },
       ]);
       expect(fetched).toEqual(["acme", "settings"]);
+    });
+
+    test("a config plugin that registers its switch after an await still holds", async ({ page }) => {
+      const fetched = await bootAndListFetched(
+        page,
+        path,
+        withConfig({}, ["settings", "acme", "reports"]),
+        [
+          {
+            file: "settings",
+            namespace: "settings",
+            type: "config",
+            initDelayMs: 500,
+            overlay: { plugins: { acme: { enabled: false } } },
+          },
+          { file: "acme", namespace: "acme", type: "app" },
+          { file: "reports", namespace: "reports", type: "app" },
+        ],
+      );
+      expect(fetched).toEqual(["reports", "settings"]);
+    });
+
+    test("a config plugin whose async initialize rejects is reported and the rest loads", async ({
+      page,
+    }) => {
+      const warnings: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "warning") warnings.push(message.text());
+      });
+      const fetched = await bootAndListFetched(page, path, withConfig({}, ["settings", "acme"]), [
+        { file: "settings", namespace: "settings", type: "config", initRejects: true },
+        { file: "acme", namespace: "acme", type: "app" },
+      ]);
+      expect(fetched).toEqual(["acme", "settings"]);
+      expect(warnings.join("\n")).toContain(
+        'Async initialize() of plugin "settings:config" failed: config backend unreachable',
+      );
+    });
+
+    test("the overlays of one batch merge in manifest order, not in the order the fetches finish", async ({
+      page,
+    }) => {
+      const fetched = await bootAndListFetched(
+        page,
+        path,
+        withConfig({}, ["first", "second", "acme"]),
+        [
+          // Listed first but answered last: without a fixed order its overlay
+          // would land last and win.
+          {
+            file: "first",
+            namespace: "first",
+            type: "config",
+            fetchDelayMs: 500,
+            overlay: { plugins: { acme: { enabled: false } } },
+          },
+          {
+            file: "second",
+            namespace: "second",
+            type: "config",
+            overlay: { plugins: { acme: { enabled: true } } },
+          },
+          { file: "acme", namespace: "acme", type: "app" },
+        ],
+      );
+      expect(fetched).toEqual(["acme", "first", "second"]);
+    });
+
+    test("the gates read the manifest's namespace, not the name the module gives itself", async ({
+      page,
+    }) => {
+      const fetched = await bootAndListFetched(
+        page,
+        path,
+        withConfig({ acme: { enabled: false } }, ["acme", "reports"]),
+        [
+          { file: "listed-as-acme", namespace: "acme", type: "app", runtimeName: "other:app" },
+          { file: "listed-as-reports", namespace: "reports", type: "app", runtimeName: "acme:app" },
+        ],
+      );
+      expect(fetched).toEqual(["listed-as-reports"]);
     });
   });
 }
