@@ -153,7 +153,7 @@ What the core promises plugin authors and downstream apps:
   - `config.app.locale: string`
   - `config.app.enabledPlugins: string[]` — flat namespace list; ship filter.
   - `config.plugins[pluginId]` — opaque per-plugin section; plugins own the sub-shape.
-- **Stable runtime switch:** `config.plugins[<namespace>].enabled?: boolean`. The shell loader reads it from the raw slice (before Zod validation), looked up by the plugin's **namespace**, not its id, and skips a bundled, JAR or `.local-plugins` plugin when it is `=== false`, unless the namespace is previewed in that tab (see [§2](#tab-scoped-previews-and-pauses)). Where a plugin's id and namespace differ, the switch sits in another slice than its settings ([Configuration model](./configuration.md#enabledplugins-vs-config-plugins-namespace-enabled)).
+- **Stable runtime switch:** `config.plugins[<namespace>].enabled?: boolean`. The shell loader reads it from the raw slice (before Zod validation), looked up by the plugin's **namespace**, not its id, and skips a bundled, JAR or `.local-plugins` plugin when it is `=== false`, unless the namespace is previewed in that tab (see [§2](#tab-scoped-previews-and-pauses)). Where a plugin's id and namespace differ, the switch sits in another slice than its settings ([Configuration model](./configuration.md#ship-filter-enabledplugins-and-runtime-switch-enabled)).
 - **Stable layered merge order:** `app:config:defaults` ⊕ (`defaultConfig` ⊕ `config.json`) ⊕ `app:config`. Both the React hook and the sync snapshot apply the same order in dev and prod.
 - **Stable reader surface:** `definePluginConfig({ id, schema, defaults })` from `@oc-mui/query` returns a reader with `{ id, schema, defaults, register, use, read }`. The reader signature is frozen for 1.x.
 

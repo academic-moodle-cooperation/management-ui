@@ -90,7 +90,7 @@ interface AppConfig {
 | `api` | API endpoints: `baseUrl`, `graphqlEndpoint`.                                                                                                                                                                                                 |
 | `app.*` | Shell settings: `channel`,`tags` for setting the download channels in Opencast, `theme`, `darkMode`, `locale`, the `enabledPlugins` ship filter, and the branding keys `HtmlDocumentTitle`, `logoUrl`, `orgLogoUrl`, `faviconUrl`.                       |
 | `auth.*` | Where the shell sends users to log in / out — see below.                                                                                                                                                                                     |
-| `plugins[<id>]` | A per-plugin settings slice, owned by that plugin. The runtime switch `enabled` is read from `plugins[<namespace>]` instead — the same slice when id and namespace match, see [below](#enabledplugins-vs-config-plugins-namespace-enabled). |
+| `plugins[<id>]` | A per-plugin settings slice, owned by that plugin. The runtime switch `enabled` is read from `plugins[<namespace>]` instead — the same slice when id and namespace match, see [below](#ship-filter-enabledplugins-and-runtime-switch-enabled). |
 
 `auth.loginUrl` / `auth.logoutUrl` apply in production; `auth.loginUrlDev` /
 `auth.logoutUrlDev` are optional overrides used when running `pnpm dev`, and
@@ -320,7 +320,7 @@ The combined cells sort by their primary content (`video` → title, `dateAndLoc
 
 It applies to both the full list and a series' episode list. Only events with status `SCHEDULED` are hidden; recording, processing, failed and processed events stay. Opencast's GraphQL API has no server-side filter that excludes a status, so the rows are filtered per page in the browser: a page that contained scheduled events shows fewer rows than the page size, and the total count still includes them.
 
-## `enabledPlugins` vs. `config.plugins[<namespace>].enabled`
+## Ship filter (`enabledPlugins`) and runtime switch (`enabled`)
 
 The two switches do different things on purpose:
 
