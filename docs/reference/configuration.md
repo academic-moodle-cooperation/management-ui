@@ -90,7 +90,7 @@ interface AppConfig {
 | `api` | API endpoints: `baseUrl`, `graphqlEndpoint`.                                                                                                                                                                                                 |
 | `app.*` | Shell settings: `channel`,`tags` for setting the download channels in Opencast, `theme`, `darkMode`, `locale`, the `enabledPlugins` ship filter, and the branding keys `HtmlDocumentTitle`, `logoUrl`, `orgLogoUrl`, `faviconUrl`.                       |
 | `auth.*` | Where the shell sends users to log in / out — see below.                                                                                                                                                                                     |
-| `plugins[id]` | A per-plugin slice, owned by that plugin.                                                                                                                                                                                                    |
+| `plugins[<id>]` | A per-plugin settings slice, owned by that plugin. The runtime switch `enabled` is read from `plugins[<namespace>]` instead — the same slice when id and namespace match, see [below](#enabledplugins-vs-config-plugins-namespace-enabled). |
 
 `auth.loginUrl` / `auth.logoutUrl` apply in production; `auth.loginUrlDev` /
 `auth.logoutUrlDev` are optional overrides used when running `pnpm dev`, and
@@ -320,11 +320,11 @@ The combined cells sort by their primary content (`video` → title, `dateAndLoc
 
 It applies to both the full list and a series' episode list. Only events with status `SCHEDULED` are hidden; recording, processing, failed and processed events stay. Opencast's GraphQL API has no server-side filter that excludes a status, so the rows are filtered per page in the browser: a page that contained scheduled events shows fewer rows than the page size, and the total count still includes them.
 
-## `enabledPlugins` vs. `config.plugins[id].enabled`
+## `enabledPlugins` vs. `config.plugins[<namespace>].enabled`
 
 The two switches do different things on purpose:
 
-| | `app.enabledPlugins: string[]` | `config.plugins[id].enabled?: boolean` |
+| | `app.enabledPlugins: string[]` | `config.plugins[<namespace>].enabled?: boolean` |
 |-|-|-|
 | **What it gates** | Whether a plugin namespace is allowed to load at all. | Whether an already-enabled plugin actually runs this request. |
 | **When it's evaluated** | Before the plugin is registered with the manager; for JAR and local plugins, before the bundle is fetched. | The same, after the base + overlay merge. |
@@ -353,12 +353,24 @@ plugin.
 Both switches apply to bundled plugins other than `<ns>:config`, and to
 JAR and `.local-plugins` entries. Plugins installed through the
 marketplace are not gated. The loader looks the slice up by **namespace**, the
-same unit `enabledPlugins` lists, so `[id]` means the namespace here.
-Where a plugin's `id` differs, the switch is not in the slice the plugin
-reads its settings from: the bundled marketplace has the id
-`admin-marketplace` and the namespace `admin`, so it is switched off
-with `config.plugins.admin.enabled`. A JAR or local entry without a
-namespace has no slice to read and loads.
+same unit `enabledPlugins` lists, not by the plugin's `id`.
+
+> **Known wart:** where a plugin's `id` differs from its namespace, the
+> switch is not in the slice the plugin reads its settings from. The
+> bundled marketplace has the id `admin-marketplace` and the namespace
+> `admin`: its settings live in `config.plugins["admin-marketplace"]`, and
+> it is switched off with `config.plugins.admin.enabled`. Tracked in
+> [open follow-ups §13](https://github.com/academic-moodle-cooperation/management-ui/blob/develop/docs/reference/open-followups.md#13-plugin-load-paths-open-decisions).
+
+Where the namespace comes from depends on the load path. For the two
+remote paths it is known before the bundle is fetched, so a gated entry is
+never downloaded:
+
+| Path | Namespace | Without one |
+| --- | --- | --- |
+| Bundled | The prefix of the plugin's `name` (`episodes:app` → `episodes`). | — |
+| JAR | The entry's `namespace` field in `plugins.json`, not the `name` the module gives itself. | An empty or missing field: the entry has no list entry or slice to look up, and loads. |
+| `.local-plugins` | The folder name under `.local-plugins/`, not the `namespace` in its `plugin.json`. | — |
 
 One browser tab can deviate from both switches without any config change:
 a *preview* treats a present but disabled namespace as enabled, a *pause*
@@ -368,7 +380,8 @@ skips an enabled one. Both last as long as the tab; see
 ## Loading phases
 
 `PluginInitializer` (`apps/shell/src/components/PluginInitializer.tsx`)
-runs this sequence:
+runs this sequence once per page load; the gates and the phase loop
+live in `apps/shell/src/loadPlugins.ts`, which has unit tests of its own:
 
 1. Register the three built-in plugins (`objectRegistry`, `renderer`,
    `appRegistry`).
@@ -378,15 +391,16 @@ runs this sequence:
 4. Compute the merged config snapshot.
 5. Read the tab's previews and pauses, then register the rest of the
    static plugins: a pause skips the plugin, otherwise a local override
-   decides, otherwise the `enabledPlugins` ship filter and the per-slice
-   `enabled` runtime switch apply in that order (a preview passes both).
+   decides (see below), otherwise the `enabledPlugins` ship filter and
+   the per-slice `enabled` runtime switch apply in that order (a preview
+   passes both).
 6. Load JAR plugins in two phases. Phase 1 takes only the config
-   plugins that pass the pre-merge filter: entries with `type: config`,
-   or in the `config` namespace. Phase 2 re-merges the config, which is
-   complete only now, and loads the rest that pass both switches (a
-   preview passes them, a pause skips the entry). It repeats until a
-   pass adds nothing, in case a plugin that did not declare itself as
-   config contributed more namespaces.
+   plugins that pass both switches under the config known so far:
+   entries with `type: config`, or in the `config` namespace. Phase 2
+   re-merges the config, which is complete only now, and loads the rest
+   that pass both switches (a preview passes them, a pause skips the
+   entry). It repeats until a pass adds nothing, in case a plugin that
+   did not declare itself as config contributed more namespaces.
 7. Load `.local-plugins/` manifest entries the same way — two phases
    so `.local-plugins/config/` can inject org namespaces before
    org-specific plugins are considered. This runs after the JAR phases,
@@ -396,6 +410,21 @@ runs this sequence:
 Both phase-2 passes use the same layered merge as the hook, so the
 view the loader sees and the view React sees are identical.
 
+Within one pass, the bundles are fetched in parallel but register in
+manifest order, one after another, each once its `initialize()` has
+finished. An async `initialize()` is waited for. So the `app:config`
+overlays of one pass merge in a fixed order: where two of them set the
+same key, the entry listed later in `plugins.json` (or later in the
+`.local-plugins` manifest) wins, whatever order the fetches finish in.
+
+A plugin that fails is reported and the others go on: a bundle that
+cannot be fetched or has no default export, a synchronous throw from
+`initialize()` (the plugin is not registered) and a rejected async
+`initialize()` (the plugin stays registered, its overlay may be
+missing) are logged per plugin; anything else that breaks a pass is
+logged as a warning and the next pass runs. A plugin whose async
+`initialize()` never settles holds the page load until it does.
+
 Among JAR and local plugins, only a declared config plugin is sure to
 reach the gates in time: a switch contributed by any other plugin comes
 too late for the entries loaded alongside it. Config plugins themselves
@@ -403,6 +432,26 @@ are checked in phase 1 against the config known so far, so within one
 path's phase 1 one cannot switch off another. Bundled plugins are gated
 before any JAR or local plugin runs, so only `config.json` or a bundled
 config plugin can switch them.
+
+A config plugin may register its overlay after an `await` in
+`initialize()`. The manager prefixes an un-namespaced id with the plugin
+name only while `initialize()` runs synchronously, so register under a
+namespaced id there: `manager.registerObject("app:config",
+"<namespace>:overlay", …)`.
+
+### Local overrides
+
+The (v1) marketplace's plugin explorer can switch a plugin on or off for
+one browser, stored in `localStorage` under `plugin_overrides` and keyed
+by the plugin's runtime `name`. How far an override reaches depends on
+the path:
+
+| Path | Override switches off | Override switches on | `replacement` mode |
+| --- | --- | --- | --- |
+| Bundled | Skips the plugin. | Loads it past both config switches. | Also skips the plugins of the same type in other namespaces. |
+| JAR, `.local-plugins` | The bundle is still fetched (its runtime name is only known then), but not registered; the marketplace lists it as disabled. | No effect: the config switches still decide. | No effect. |
+
+A tab-scoped pause wins over an override on every path.
 
 ## `config.json` — where it comes from
 
@@ -488,5 +537,7 @@ repository that hosts them, not here.
   — the reference implementation of the reader.
 - [`packages/query/src/hooks/useAppConfig.ts`](../../packages/query/src/hooks/useAppConfig.ts)
   — where the layered merge actually happens.
-- [`apps/shell/src/components/PluginInitializer.tsx`](../../apps/shell/src/components/PluginInitializer.tsx)
-  — where `enabledPlugins` and `.enabled` are enforced during load.
+- [`apps/shell/src/loadPlugins.ts`](../../apps/shell/src/loadPlugins.ts)
+  — the gates that enforce `enabledPlugins` and `.enabled`, and the
+  phase loop; wired up in
+  [`PluginInitializer.tsx`](../../apps/shell/src/components/PluginInitializer.tsx).
