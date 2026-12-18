@@ -18,25 +18,55 @@ const appRoot = (): string => (import.meta.env.BASE_URL || "/").replace(/\/+$/, 
 
 const pathnameOf = (path: string): string => path.split(/[?#]/)[0] ?? "";
 
+const PROBE_ORIGIN = "https://return-target.invalid";
+
+/**
+ * The path as the browser will read it, or `null` when it is not a path on this
+ * origin. Control characters (which browsers strip, so `/\t/host` would become
+ * `//host`) and backslashes are refused; dot segments, encoded ones too, are
+ * resolved. Every check below runs on this form, never on the raw string.
+ */
+export const normaliseAppPath = (path: string): string | null => {
+  // eslint-disable-next-line no-control-regex
+  if (!path.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(path)) return null;
+  let url: URL;
+  try {
+    url = new URL(path, PROBE_ORIGIN);
+  } catch {
+    return null;
+  }
+  if (url.origin !== PROBE_ORIGIN) return null;
+  return url.pathname + url.search + url.hash;
+};
+
 /**
  * A path inside this app: same origin, under the app's base path, and not one
  * of the auth routes. Anything else is refused, so the stored value can never
  * act as an open redirect.
  */
 export const isAppPath = (path: string, root: string = appRoot()): boolean => {
-  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return false;
-  const pathname = pathnameOf(path);
+  const normal = normaliseAppPath(path);
+  if (normal === null) return false;
+  const pathname = pathnameOf(normal);
   if (root && pathname !== root && !pathname.startsWith(`${root}/`)) return false;
   const inApp = pathname.slice(root.length).replace(/\/+$/, "");
   return inApp !== "/login" && inApp !== "/logout";
 };
 
-/** Remember `path` before handing off to the identity provider. The app root is not worth remembering. */
+/**
+ * Remember `path` before handing off to the identity provider. A path not worth
+ * remembering (the app root, or one that fails the checks) clears an older
+ * target instead, so an abandoned sign-in cannot redirect a later one.
+ */
 export function rememberReturnTarget(path: string, now: number = Date.now()): void {
   const root = appRoot();
-  if (!isAppPath(path, root) || pathnameOf(path).replace(/\/+$/, "") === root) return;
+  const normal = normaliseAppPath(path);
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ path, at: now }));
+    if (normal === null || !isAppPath(normal, root) || pathnameOf(normal).replace(/\/+$/, "") === root) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      return;
+    }
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ path: normal, at: now }));
   } catch {
     // Storage unavailable: the deep link is lost, as it was before.
   }
@@ -56,7 +86,7 @@ export function takeReturnTarget(now: number = Date.now()): string | null {
     const { path, at } = JSON.parse(raw) as { path?: unknown; at?: unknown };
     if (typeof path !== "string" || typeof at !== "number") return null;
     if (at > now || now - at > RETURN_TARGET_MAX_AGE_MS) return null;
-    return isAppPath(path) ? path : null;
+    return isAppPath(path) ? normaliseAppPath(path) : null;
   } catch {
     return null;
   }

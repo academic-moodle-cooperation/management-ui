@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RETURN_TARGET_MAX_AGE_MS,
   isAppPath,
+  normaliseAppPath,
   rememberReturnTarget,
   takeReturnTarget,
 } from "./returnTarget";
@@ -38,6 +39,36 @@ describe("isAppPath", () => {
     expect(isAppPath("/episodes", "")).toBe(true);
     expect(isAppPath("/login", "")).toBe(false);
   });
+
+  it("refuses control characters the browser would strip into a host", () => {
+    // `/\t/evil.example/x` reads as `//evil.example/x` once the tab is stripped.
+    expect(isAppPath("/\t/evil.example/x", "")).toBe(false);
+    expect(isAppPath("/\n/evil.example/x", "")).toBe(false);
+    expect(isAppPath("/management-ui/\r/x", root)).toBe(false);
+  });
+
+  it("resolves dot segments, encoded ones too, before checking", () => {
+    expect(isAppPath("/management-ui/x/../logout", root)).toBe(false);
+    expect(isAppPath("/management-ui/x/../login", root)).toBe(false);
+    expect(isAppPath("/management-ui/../admin-ng/index.html", root)).toBe(false);
+    expect(isAppPath("/management-ui/%2e%2e/admin-ng", root)).toBe(false);
+    expect(isAppPath("/management-ui/x/../episodes", root)).toBe(true);
+  });
+});
+
+describe("normaliseAppPath", () => {
+  it("gives the path as the browser reads it", () => {
+    expect(normaliseAppPath("/management-ui/x/../episodes?page=2#top")).toBe(
+      "/management-ui/episodes?page=2#top",
+    );
+  });
+
+  it("refuses anything that is not a path on this origin", () => {
+    expect(normaliseAppPath("//evil.example/")).toBeNull();
+    expect(normaliseAppPath("/\\evil.example")).toBeNull();
+    expect(normaliseAppPath("/\t/evil.example")).toBeNull();
+    expect(normaliseAppPath("https://evil.example/")).toBeNull();
+  });
 });
 
 describe("remember and take", () => {
@@ -54,6 +85,21 @@ describe("remember and take", () => {
     rememberReturnTarget("/management-ui/episodes?page=2", 1_000);
     expect(takeReturnTarget(2_000)).toBe("/management-ui/episodes?page=2");
     expect(takeReturnTarget(2_000)).toBeNull();
+  });
+
+  it("stores and gives back the normalised path", () => {
+    rememberReturnTarget("/management-ui/a/../episodes", 1_000);
+    expect(takeReturnTarget(2_000)).toBe("/management-ui/episodes");
+  });
+
+  it("drops an older target when a later sign-in starts without one", () => {
+    rememberReturnTarget("/management-ui/series");
+    rememberReturnTarget("/management-ui/");
+    expect(takeReturnTarget()).toBeNull();
+
+    rememberReturnTarget("/management-ui/series");
+    rememberReturnTarget("//evil.example/");
+    expect(takeReturnTarget()).toBeNull();
   });
 
   it("does not remember the app root or a path outside the app", () => {
