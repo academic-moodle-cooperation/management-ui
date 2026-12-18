@@ -44,6 +44,15 @@ export interface LoadOptions {
    * *registry* decides which code runs, not the host serving the bundle.
    */
   integrity?: string;
+  /**
+   * Hold the plugin's side effects (GraphQL fragments, stylesheet,
+   * `manager.register`) until this promise settles. The bundle is still fetched
+   * and imported straight away. A caller that loads several plugins in parallel
+   * passes each one the previous one's result to register them in a fixed
+   * order, whatever order their fetches finish in. A rejection only ends the
+   * wait.
+   */
+  registerAfter?: Promise<unknown>;
 }
 
 /** Result of loading a plugin. */
@@ -195,6 +204,13 @@ export async function loadAndRegister(
       return { success: true, pluginId: remotePlugin.name, plugin: remotePlugin, skipped: true, warnings };
     }
 
+    if (options?.registerAfter) {
+      await options.registerAfter.then(
+        () => undefined,
+        () => undefined,
+      );
+    }
+
     const fragments = module.__injected_fragments__;
     if (fragments && Array.isArray(fragments) && fragments.length > 0) {
       remoteLoaderLogger.debug(`Registering ${fragments.length} GraphQL fragment(s) from plugin`);
@@ -233,7 +249,23 @@ export async function loadAndRegister(
       remoteLoaderLogger.debug(`CSS not available for plugin "${remotePlugin.name}": ${err.message}`);
     }
 
-    manager.register(remotePlugin);
+    // An async initialize() returns a promise. Wait for it: a config plugin
+    // that registers its overlay after an await must have done so before the
+    // caller re-merges the config. The plugin is registered by then either way,
+    // so a rejection is reported as a warning, not as a failed load.
+    const registration = manager.register(remotePlugin) as Promise<void> | undefined;
+    if (registration) {
+      try {
+        await registration;
+      } catch (initError) {
+        const message = initError instanceof Error ? initError.message : String(initError);
+        remoteLoaderLogger.warn(`Async initialize() of plugin "${remotePlugin.name}" failed: ${message}`, {
+          url,
+          pluginId: remotePlugin.name,
+        });
+        warnings.push(`initialize() rejected: ${message}`);
+      }
+    }
     remoteLoaderLogger.info(`Successfully loaded plugin "${remotePlugin.name}"`, {
       url,
       pluginId: remotePlugin.name,
