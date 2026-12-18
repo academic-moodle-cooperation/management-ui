@@ -16,14 +16,19 @@ Every issue carries exactly one `status::…` label. On GitHub the label is info
 | `status::triage` | New. Details, priority or estimate still missing | Description complete, priority and estimate set |
 | `status::backlog` | Ready for development | Scheduled into an iteration or an epic |
 | `status::planned` | Scheduled, up next | A pull request references the issue (automatic) |
-| `status::in-progress` | Being implemented | The pull request is merged (automatic) |
-| `status::deploy to test` | Merged into `develop`, waiting for the next staging deploy. The deployer's to-do list | The build is on staging; the deployer moves the card to testing |
-| `status::testing` | On staging, ready to be tested | Test passed; otherwise back to in-progress |
+| `status::in-progress` | Being implemented | The pull request is merged into a branch staging is built from (automatic) |
+| `status::awaiting-staging` | Merged, not on staging yet | The build on staging contains the merge (automatic) |
+| `status::ready-to-test` | On staging, nobody testing yet. Testers pick from here | A tester assigns themselves and moves the issue to `testing` |
+| `status::testing` | Test running; the tester is the assignee | Test passed; otherwise back to in-progress |
 | `status::review` | Test done, final check by the product owner | Approved; otherwise back to in-progress |
 | `status::deploying` | Approved, delivery scheduled | Delivered |
 | `status::done` | Delivered. The mirror closes the GitHub issue | — |
 
-Two transitions are automatic and driven by pull request events: a PR that references an issue with a keyword (`refs #123`, `fixes #123`, `closes #123`, `resolves #123`, or a branch name containing the number) moves it to `in-progress` when opened, and to `deploy to test` when merged. A bare `#123` in prose is not a reference (clearing the assignee, so testers see the issue as unclaimed). All other transitions are made by people on the planning board.
+Three transitions are automatic. Two are driven by pull request events: a PR that references an issue with a keyword (`refs #123`, `fixes #123`, `closes #123`, `resolves #123`, or a branch name containing the number) moves it to `in-progress` when opened, and to `awaiting-staging` when merged into the default branch or a release line (`r/NN.x`), clearing the assignee. A bare `#123` in prose is not a reference. A merge into a collection branch (`next/…`) or another feature branch moves nothing; the issue follows once that branch is merged.
+
+The third follows the staging build: the mirror reads the commit the deployed build was made from and moves an issue from `awaiting-staging` to `ready-to-test`, unassigned, as soon as that commit contains every merge recorded on the issue. Testers pick from `ready-to-test`: they assign themselves and move the issue to `testing` by hand. When a redeploy no longer contains one of the merges (staging was reset to an older build), an issue in `ready-to-test` or `testing` goes back to `awaiting-staging`, with a note saying why; its assignee stays. Nobody has to keep a list of what is on staging: a build always contains everything merged on its branch, and the board is computed from it.
+
+Issues labelled `test::technical` are checked by the developer (CI, a measurement, a real release run) instead of a functional tester, so they are not for testers to pick: the mirror moves them straight to `testing` and assigns them to that developer (`TECHNICAL_ASSIGNEE`, see below). Without that setting they go to `ready-to-test` unassigned like every other issue. All other transitions are made by people on the planning board.
 
 An issue closed on GitHub for another reason (duplicate, not planned) closes the shadow issue too; its status label stays as it was. Reopening on GitHub puts it back to `triage` (also in polling mode, where the mirror detects the reopen from the states: GitHub open, shadow still closed).
 
@@ -53,14 +58,15 @@ The logic is one script, [`.github/scripts/gitlab-mirror/mirror.mjs`](https://gi
 | `reconcile` | Re-syncs every issue (fields and comments), or only those updated within `SINCE` (e.g. `SINCE=30m`) |
 | `pr-sync` | Polling variant of `pr`: every PR updated within `SINCE`; a hidden marker in the note keeps it from applying twice |
 | `status-to-github` | Copies `status::` labels to GitHub, closes GitHub issues on `done`, optionally sets the project Status field |
+| `staging-sync` | Moves issues from `awaiting-staging` to `ready-to-test` (`test::technical` ones to `testing`) once the build on staging contains their merges, and from `ready-to-test` or `testing` back when it no longer does. The deployed commit comes from `STAGING_COMMIT`, or is read from the shell bundle served at `STAGING_URL` (the build inlines it). Without either, or when staging cannot be read, nothing moves |
 | `backfill` | Initial import; needs a token that may set issue numbers (Owner) |
 
 Where it runs depends on the network: the planning instance has to accept connections from wherever the job executes.
 
 - [`.github/workflows/gitlab-mirror.yml`](https://github.com/academic-moodle-cooperation/management-ui/blob/develop/.github/workflows/gitlab-mirror.yml) is the GitHub Actions variant. It is kept for manual runs (`workflow_dispatch`) and documents the event triggers to re-enable if GitHub-hosted runners can reach the planning instance.
-- The maintainers' deployment runs the polling variant as a scheduled CI job on the planning side every 10 minutes (`reconcile` with `SINCE`, `pr-sync`, `status-to-github`), fetching the script from this repository's `develop` branch, because the planning instance does not accept connections from GitHub-hosted runners. Latency is then up to 10 minutes in both directions.
+- The maintainers' deployment runs the polling variant as a scheduled CI job on the planning side every 10 minutes (`reconcile` with `SINCE`, `pr-sync`, `status-to-github`, `staging-sync`), fetching the script from this repository's `develop` branch, because the planning instance does not accept connections from GitHub-hosted runners. Latency is then up to 10 minutes in both directions.
 
-Configuration per repository: the secret `GITLAB_TOKEN` (a group access token with `api` scope) and the variables `GITLAB_URL` and `GITLAB_PROJECT_ID`. Optionally the secret `GH_PROJECT_TOKEN` (a personal token with the `project` scope; the Actions token cannot write organization projects) and the variable `GH_PROJECT_NUMBER`: then `status-to-github` also sets the Status field of that organization project, adding issues that are not in it yet. The field's options must be named like the statuses above (`In progress`, `Done`, …). `DRY_RUN=1` makes every command print its plan without writing, which is the way to test a change locally:
+Configuration per repository: the secret `GITLAB_TOKEN` (a group access token with `api` scope) and the variables `GITLAB_URL` and `GITLAB_PROJECT_ID`. Optionally the secret `GH_PROJECT_TOKEN` (a personal token with the `project` scope; the Actions token cannot write organization projects) and the variable `GH_PROJECT_NUMBER`: then `status-to-github` also sets the Status field of that organization project, adding issues that are not in it yet. The field's options must be named like the statuses above (`In progress`, `Awaiting staging`, `Ready to test`, `Done`, …). For `staging-sync`, `STAGING_URL` points at a page of the deployed shell; a build that does not expose its commit (the organisation plugins) gets `STAGING_COMMIT` set by hand after a deploy instead. `TECHNICAL_ASSIGNEE` (a planning-tool username) is assigned to `test::technical` issues, which then go straight to `testing` instead of `ready-to-test`. `DRY_RUN=1` makes every command print its plan without writing, which is the way to test a change locally:
 
 ```bash
 GITHUB_TOKEN=$(gh auth token) GITHUB_REPOSITORY=owner/repo \
