@@ -34,7 +34,7 @@ The two rules genuinely differ, and the difference catches people out: **a *Sche
 
 ### Deleting — never
 
-Both [the trash and permanent deletion](./delete-a-video.md) are offered in every status.
+[Deleting a video](./delete-a-video.md) is offered in every status.
 
 ### Playing, downloading, and the video editor — not about status at all
 

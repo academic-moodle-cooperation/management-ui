@@ -628,7 +628,7 @@ export async function installMockBackend(
         return respond({ mui: { updateEvent: target ? eventNode(target) : null } });
       }
 
-      // Soft delete (mui.deleteEvent) vs. permanent delete (top-level
+      // Write-checked delete (mui.deleteEvent) vs. index-level delete (top-level
       // deleteEvent). The store drops the row either way — what the specs assert
       // is *which* mutation the UI chose.
       case "MuiDeleteEventPermanently": {

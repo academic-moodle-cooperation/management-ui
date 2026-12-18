@@ -8,7 +8,7 @@ You need shell access to an Opencast host and the ability to restart or hot-depl
 
 - [Install](./install.md) — prerequisites, the bundles, and getting them into Opencast.
 - [Configure](./configure.md) — `config.json`: branding, locale, enabled plugins, authentication.
-- [Backend configuration](./backend-config.md) — the server-side settings, including whether "delete" means trash or gone.
+- [Backend configuration](./backend-config.md) — the server-side workflow and publication-channel settings.
 - [Upgrade](./upgrade.md) — moving a deployment to a newer version.
 
 ## Look it up

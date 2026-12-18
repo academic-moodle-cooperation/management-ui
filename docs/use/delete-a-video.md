@@ -13,11 +13,10 @@ Available to everyone who may edit the recording, in every status.
 3. **The video has been deleted.** in green confirms it, and the row leaves your list.
 4. **The video could not be deleted.** in red means nothing was removed — see below.
 
-What "deleted" means is decided by the deployment, not by this interface: the backend runs the delete workflow your operator configured. On most deployments that is a trash series — the recording is hidden from users and an administrator can restore it in Opencast's admin interface. If your operator configured a workflow that removes recordings for good, the same button does that. When it matters, ask whoever [runs the deployment](../operate/backend-config.md) which of the two you have.
+Deleting is permanent. The recording is removed, not moved to a trash, and an administrator cannot restore it from Opencast's admin interface. If you may need it again, ask whoever [runs the deployment](../operate/backend-config.md) whether a backup exists before you delete.
 
-## If the delete workflow is not set up
+## If the delete is refused
 
-- **Green toast, row gone.** The configured workflow ran.
-- **Red toast, nothing changes.** No delete workflow is available on this deployment. Reload the list and the recording is still there, exactly as before — a clean no-op, nothing was deleted and nothing is at risk. It is a deployment problem, not a mistake on your side: ask your operator to configure one.
+**Red toast, nothing changes.** You can see the recording but do not have write access to it, or it could not be removed. Reload the list and the recording is still there, exactly as before — nothing was deleted. Ask the recording's owner or an administrator to give you write access.
 
 Deleting is never blocked by a recording's [status](./status-reference.md) — you can remove one while it is still processing.

@@ -84,13 +84,13 @@ Opencast ships its own GraphQL schema; this bundle extends it through `graphql-j
 
 `MuiSeriesInfo` is the same idea for series and carries `isPublic` and `managedAclId` only.
 
-Mutations in `MuiMutation` wrap Opencast's commands to apply configured workflows: metadata and ACL updates trigger the republish workflow, and `deleteEvent` branches on whether a trash workflow is configured — with one, delete is reversible; without one, it is Opencast's permanent delete. That single switch is the operator's decision, documented at [Backend configuration](../operate/backend-config.md). Authorization sits at two levels: the `mui` entry field on the root `Mutation` carries `@RolesAllowed("ROLE_USER")`, so every nested mutation requires a signed-in user, and `deleteEvent` verifies WRITE on the event (`EventWriteAccess`) before picking either branch.
+Mutations in `MuiMutation` wrap Opencast's commands to apply configured workflows: metadata and ACL updates trigger the republish workflow, while `deleteEvent` always runs Opencast's permanent delete. Authorization sits at two levels: the `mui` entry field on the root `Mutation` carries `@RolesAllowed("ROLE_USER")`, so every nested mutation requires a signed-in user, and `deleteEvent` verifies WRITE on the event (`EventWriteAccess`) before it deletes.
 
 ## Configuration
 
 Both behaviours above read `MuiConfig`, an OSGi metatype interface on the PID `org.opencastproject.mui`. Method names map to dotted property names (`thumbnail_channel_id()` ↔ `thumbnail.channel.id`). Shipped values live in [`OSGI-INF/configurator/mui.json`](../../backend/management-graphql/src/main/resources/OSGI-INF/configurator/mui.json), applied by Opencast's configurator at install time; the keys and what each one changes are in [Backend configuration](../operate/backend-config.md).
 
-Two details worth knowing before you edit either file. `trash_workflow_id()` is the one method **without** a Java `default` — it is only ever set by the configurator resource, so a deployment that removes it from `mui.json` gets `null` and permanent deletes ([#342](https://github.com/academic-moodle-cooperation/management-ui/issues/342)). And the resource's `:configurator:symbolic-name` says `management-ui-graphql` — the bundle that ships the file, matching the OSGi Configurator's own default for in-bundle resources (it used to carry an unrelated Java package name; corrected in [#352](https://github.com/academic-moodle-cooperation/management-ui/issues/352)).
+One detail worth knowing before you edit either file: the resource's `:configurator:symbolic-name` says `management-ui-graphql` — the bundle that ships the file, matching the OSGi Configurator's own default for in-bundle resources (it used to carry an unrelated Java package name; corrected in [#352](https://github.com/academic-moodle-cooperation/management-ui/issues/352)).
 
 ## See also
 
