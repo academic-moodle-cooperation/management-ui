@@ -1,0 +1,4 @@
+{
+  "$comment": "The Opencast versions every release is built for (docs/contribute/release.md -> 'Opencast targets'). One entry per supported Opencast major, naming the OLDEST minor of that major we support. The JARs of a target are compiled against exactly that minor, so their OSGi imports read [MAJOR.MINOR, MAJOR+1): they run on that minor and on every newer minor of the same major. The newest entry is the development default and its major must equal VERSION's major. Every entry's Opencast artifacts must be in the AMC Maven repository before a release (the release workflow checks it first). After editing this file run `pnpm poms:derive`.",
+  "targets": ["19.10", "20.5"]
+}

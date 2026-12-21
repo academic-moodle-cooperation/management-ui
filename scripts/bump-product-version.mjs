@@ -7,9 +7,10 @@
 // the product tag, and a stale value made the tag step skip silently.)
 //
 // Policy (issue #236):
-//   - the MAJOR is pinned to the release line's Opencast major and never moves
-//     here (r/19.x ships 19.x.y, r/20.x ships 20.x.y; #251 sets the base value
-//     per line),
+//   - the MAJOR is the newest Opencast target's major (opencast-targets.json)
+//     and never moves here; it changes by hand together with the targets.
+//     MINOR and PATCH are shared by every target: VERSION 20.6.0 with targets
+//     19.10 and 20.5 releases 19.6.0 and 20.6.0 (scripts/update-maven-versions.mjs),
 //   - any package receiving a minor or major npm bump  -> product MINOR +1, patch reset,
 //   - only patch bumps                                 -> product PATCH +1,
 //   - no version changes (nothing to release)          -> VERSION untouched.

@@ -5,7 +5,7 @@
   <parent>
     <artifactId>management-frontend</artifactId>
     <groupId>org.amc.management</groupId>
-    <version>20.5.0-SNAPSHOT</version>
+    <version>20.5.1-SNAPSHOT</version>
   </parent>
   <modelVersion>4.0.0</modelVersion>
 
@@ -41,6 +41,11 @@
               <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
               <environmentVariables>
                 <PATH>${maven.multiModuleProjectDirectory}/node:${env.PATH}</PATH>
+                <!-- The shell shows this bundle's version and publishes its major as the
+                     Opencast major (vite.config.ts -> __OPENCAST_MAJOR__). One build per
+                     Opencast target, so it must come from the stamped pom, not VERSION:
+                     a 19.6.0 release commit carries VERSION 20.6.0. -->
+                <VITE_APP_VERSION>${project.version}</VITE_APP_VERSION>
               </environmentVariables>
             </configuration>
           </execution>
