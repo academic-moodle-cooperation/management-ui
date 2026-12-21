@@ -1,11 +1,12 @@
 // Validate the committed GraphQL documents against every committed Opencast
 // schema, and enforce the superset contract between the schemas.
 //
-// Why this exists: the release lines (r/19.x, r/20.x, …) build the SAME
-// generated code, produced from the newest schema. That is only sound if
+// Why this exists: every Opencast target (opencast-targets.json: 19, 20, …)
+// ships the SAME generated code, produced from the newest schema. That is only
+// sound if
 //   1. every schema is a strict superset of the previous major's schema
 //      (nothing the UI may use disappears or changes shape), and
-//   2. every document a line can execute is valid against that line's schema.
+//   2. every document a target can execute is valid against that target's schema.
 // Documents live in `src/queries.graphql` (every supported major) and in
 // `src/queries.ocNN.graphql` (major NN and newer only; a plugin gates those
 // at runtime with `getOpencastMajor()` from @oc-mui/utils).

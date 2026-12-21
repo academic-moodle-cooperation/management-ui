@@ -8,13 +8,13 @@ Throughout this page, `$OPENCAST_HOME` is your Opencast installation directory �
 
 On the Opencast host:
 
-- **Opencast 19 or 20 — and you must build from the matching release line.** There is one line per supported Opencast major: `r/19.x` builds against `base:19-SNAPSHOT`, `r/20.x` against `base:20-SNAPSHOT`. A bundle built for one major refuses to start on another, because the OSGi import ranges are fixed at compile time. Note your major now; step one of the build checks that branch out. More on lines: [Upgrade](./upgrade.md#which-version-am-i-running).
+- **A supported Opencast version — and the release built for its major.** Every release ships one set of JARs per supported Opencast major, each built against the oldest minor of that major we support ([`opencast-targets.json`](../../opencast-targets.json)). With the targets `19.10` and `20.5`, release `20.6.0` ships `19.6.0` for Opencast 19.10 and every newer 19.x, and `20.6.0` for Opencast 20.5 and every newer 20.x. A bundle refuses to start on another major and on a minor older than the one it was built against, because the OSGi import ranges are fixed at compile time. Note your Opencast version now. More on versions: [Upgrade](./upgrade.md#which-version-am-i-running).
 - **The `opencast-plugin-graphql` plugin enabled.** It ships with Opencast but is off by default: in `$OPENCAST_HOME/etc/org.opencastproject.plugin.impl.PluginManagerImpl.cfg` set `opencast-plugin-graphql = on`, then restart Opencast if it was already running.
 
-On the machine you build on — it does not have to be the Opencast host:
+Only if you build from source, on the machine you build on — it does not have to be the Opencast host:
 
 - **JDK 21 or newer and Maven.** `mvn -version` must report Java 21+. No Maven installed? The repo ships `./mvnw`; substitute it for `mvn` below. Node and pnpm are *not* prerequisites — the root `pom.xml` downloads pinned versions and builds the frontend itself.
-- **Opencast's own `NN-SNAPSHOT` parent POM in your local `~/.m2`**, for the same major. It is not on Maven Central, so build Opencast's matching `r/NN.x` branch from source once and it lands there ([Full local setup](../contribute/local-backend.md#2-build-and-start-opencast-20) walks through it for 20).
+- **Network access to the AMC Maven repository** (`https://mvn.academic-moodle-cooperation.org`). Opencast publishes no artifacts to Maven Central; the root `pom.xml` resolves the Opencast parent POM and dependencies from the AMC repository, so you do not need to build Opencast first.
 
 ## The artifacts
 
@@ -25,14 +25,27 @@ On the machine you build on — it does not have to be the Opencast host:
 | `management-ui-core` | `apps/shell/` | Carries the built SPA and serves it at `/management-ui` (OSGi `Http-Alias`) |
 | `management-ui-feature` | `assemblies/management-ui-feature/` | Karaf feature `opencast-management-ui` aggregating the three, for feature-based installs from a Maven repository |
 
-## Build and deploy
+## Get the JARs
 
-There are **no prebuilt JAR downloads**: the release automation creates version tags and GitHub Releases, but attaches no JAR files. You build from source — and the build deploys for you when you pass `-DdeployTo`. Checking out the release line first is not optional: a fresh clone lands on the integration branch, which targets the newest major, and bundles built there install but never resolve on an older Opencast.
+**Download the released JARs** from the AMC Maven repository — signed (`.asc` next to each file), one version per Opencast major. Pick the version whose major matches your Opencast:
+
+```bash
+V=20.6.0   # ← the release for YOUR Opencast major, e.g. 19.6.0 for Opencast 19
+R=https://mvn.academic-moodle-cooperation.org/releases/org/amc/management
+for a in management-ui-config management-ui-graphql management-ui-core; do
+  curl -fO "$R/$a/$V/$a-$V.jar"
+done
+cp management-ui-*-"$V".jar "$OPENCAST_HOME/deploy/"
+```
+
+The GitHub Release of each tag (`v20.6.0`, `v19.6.0`) names the Opencast range its JARs require. For a feature-based install, add the repository to Karaf and install the `opencast-management-ui` feature (`org.amc.management.assemblies:management-ui-feature`).
+
+**Or build from source** — and the build deploys for you when you pass `-DdeployTo`. Check out the release tag for your major: the tag is the commit with the release poms, built against the right Opencast minor. A plain clone lands on `develop`, whose development poms build against the newest major's snapshot — bundles built there install but never resolve on an older Opencast.
 
 ```bash
 git clone https://github.com/academic-moodle-cooperation/management-ui.git
 cd management-ui
-git checkout r/20.x          # ← the line matching YOUR Opencast major: r/19.x or r/20.x
+git checkout v20.6.0         # ← the release tag for YOUR Opencast major, e.g. v19.6.0
 mvn install -DskipTests -DdeployTo="$OPENCAST_HOME"
 ```
 

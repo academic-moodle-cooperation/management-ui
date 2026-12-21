@@ -4,7 +4,7 @@ const config: CodegenConfig = {
   // One committed SDL per supported Opencast major (schema-19.graphql,
   // schema-20.graphql, …). Codegen always runs against the NEWEST one: the
   // schemas form a strict superset chain, so the generated types serve every
-  // release line and the generated file is identical on all of them.
+  // Opencast target (opencast-targets.json) and one generated file fits all.
   // `pnpm schema:validate` (src/validate-schemas.mjs) enforces the superset
   // property and validates every document against every schema it must work
   // with; `codegen:check` runs both. Refreshing an SDL from a live Opencast is

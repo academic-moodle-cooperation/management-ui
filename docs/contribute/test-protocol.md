@@ -341,7 +341,7 @@ You're cleared to go public. Most of the former "Phase 6d flip" is already in it
 2. One one-time repo setting accompanies this (not a PR): Settings →
    Pages → Source must be "GitHub Actions", or the deploy job errors — the
    full flip list lives in the go-public checklist (§8.3 and issue #302).
-3. Cut the first release from the release line — the workflow-driven flow in [`release.md` → Cutting a release](./release.md#cutting-a-release) publishes to npm (after the one-time [first-release bootstrap](./release.md#first-release-bootstrap--one-time-checklist); there is no manual `changeset publish` step).
+3. Cut the first release from `develop` — the workflow-driven flow in [`release.md` → Cutting a release](./release.md#cutting-a-release) publishes to npm (after the one-time [first-release bootstrap](./release.md#first-release-bootstrap--one-time-checklist); there is no manual `changeset publish` step).
 4. Announce.
 
 After publishing, this protocol should run again before any **major** bump of an API-instrumented package (the ten packages listed in [`release.md` → API surface drift detection](./release.md#api-surface-drift-detection)).

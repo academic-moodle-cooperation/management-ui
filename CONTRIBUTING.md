@@ -17,7 +17,7 @@ AI coding agents follow [`AGENTS.md`](AGENTS.md), which is also the fastest huma
 
 ## Versioning, changesets, and deprecations
 
-Every change to a versioned package needs a **committed** changeset. The rule and its only exemptions live in [AGENTS.md → Versioning](AGENTS.md#versioning--changesets-every-versioned-package-and-public-api-changes); the walkthrough is [Your first pull request → Add a changeset](docs/contribute/first-pr.md#4-add-a-changeset), and the deeper reference — bump levels, API reports, the deprecation policy, release lines — is [Releases & versioning](docs/contribute/release.md).
+Every change to a versioned package needs a **committed** changeset. The rule and its only exemptions live in [AGENTS.md → Versioning](AGENTS.md#versioning--changesets-every-versioned-package-and-public-api-changes); the walkthrough is [Your first pull request → Add a changeset](docs/contribute/first-pr.md#4-add-a-changeset), and the deeper reference — bump levels, API reports, the deprecation policy, Opencast targets — is [Releases & versioning](docs/contribute/release.md).
 
 ## Conduct and security
 

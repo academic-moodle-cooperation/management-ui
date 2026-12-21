@@ -44,5 +44,5 @@ We don't `npm unpublish`. If a release goes sideways, the bad version is depreca
 ## See also
 
 - [Contracts](../reference/contracts.md) — what's frozen and what isn't.
-- [Releases](../contribute/release.md) — release lines, how releases get cut.
+- [Releases](../contribute/release.md) — Opencast targets, how releases get cut.
 - [Open follow-ups](https://github.com/academic-moodle-cooperation/management-ui/blob/develop/docs/reference/open-followups.md) — known issues and waiting-on-upstream items. (GitHub link — the page is deliberately excluded from the published docs site.)

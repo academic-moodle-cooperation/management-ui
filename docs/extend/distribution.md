@@ -232,7 +232,7 @@ See [Configuration model](../reference/configuration.md) for the full filtering 
 
 ### What the POM does (and doesn't)
 
-The scaffolded POM inherits from `org.opencastproject:base:<major>-SNAPSHOT` directly (the major of the line you scaffold on; `pnpm line:derive` stamps it from `VERSION`). This matches what the Management UI itself does (`apps/shell/pom.xml`). External plugin authors need Opencast's Maven repository reachable from their build environment.
+The scaffolded POM inherits from `org.opencastproject:base:<major>-SNAPSHOT` directly (`VERSION`'s major, the newest supported one; `pnpm poms:derive` stamps it). This matches the development poms of the Management UI itself (`apps/shell/pom.xml`). External plugin authors need a Maven repository that carries Opencast reachable from their build environment — the AMC repository (`https://mvn.academic-moodle-cooperation.org/snapshots` for `-SNAPSHOT`, `/releases` for released minors) carries it. To support older minors of a major, build the plugin against the oldest one, the way the Management UI's own release does ([Opencast targets](../contribute/release.md#opencast-targets-and-the-product-version)).
 
 The POM:
 

@@ -24,15 +24,16 @@ don't need any of this: see the lighter options in
 | OpenSearch 1.x | Opencast's search index | Container (podman) |
 | The UI itself | `http://127.0.0.1:3000/management-ui/` | `pnpm dev` in this repo |
 
-> **Version note.** The backend bundles currently build against
-> `org.opencastproject:base:<major>-SNAPSHOT` (the major is `VERSION`'s major on your branch — `20-SNAPSHOT` on `r/20.x`), so the branch you need is Opencast
-> **`r/20.x`** — not `develop`, which has already moved on to the next major
+> **Version note.** On `develop` the backend bundles build against
+> `org.opencastproject:base:<major>-SNAPSHOT` (`VERSION`'s major — `20-SNAPSHOT`), so the Opencast you run locally is
+> Opencast's **`r/20.x`** — not Opencast's `develop`, which has already moved on to the next major
 > version. (Targeting an Opencast major is not cosmetic: the OSGi
 > `Import-Package` ranges are baked into the JARs at compile time, so a bundle
-> built against 19 refuses to start on 20 and vice versa.) That parent POM is not on Maven Central, so building Opencast from
-> source first (which installs it into your local `~/.m2`) is a hard
-> prerequisite. Once the backend targets a released Opencast, prebuilt
-> container images become an option; that switch is tracked in
+> built against 19 refuses to start on 20 and vice versa.) The parent POM itself
+> resolves from the AMC Maven repository, which the root `pom.xml` declares; building
+> Opencast from source (step 2) is what gives you a backend to run against. Releases
+> are built against released Opencast minors ([`release.md` → Opencast targets](./release.md#opencast-targets-and-the-product-version)),
+> so prebuilt container images become an option; that switch is tracked in
 > [operations/open-followups.md](https://github.com/academic-moodle-cooperation/management-ui/blob/develop/docs/reference/open-followups.md).
 
 ## Prerequisites
@@ -275,7 +276,7 @@ one-time costs per cache; subsequent starts and loads are fast.
 | Opencast dies seconds after a backgrounded start; last log entry is an `IllegalStateException: Invalid BundleContext` stack trace | The interactive Karaf console read EOF from its detached stdin and shut Opencast down again. Start with `./bin/start-opencast server` instead (step 2) |
 | `pnpm dev` prints ``DeprecationWarning: `module.register()` is deprecated`` (`DEP0205`) | Warning from the dev tooling's TypeScript loader on current (non-LTS) Node majors, e.g. Homebrew's Node 26 — harmless, the dev server works normally |
 | Opencast startup errors about the index | OpenSearch not reachable on `:9200`, or volume permissions (rootless podman: keep the `:Z` label) |
-| `mvn install` in management-ui fails resolving `base:<major>-SNAPSHOT` | Opencast build (step 2) not completed on this machine — it installs the parent POM locally, and only `r/20.x` has that version |
+| `mvn install` in management-ui fails resolving `base:<major>-SNAPSHOT` | The AMC Maven repository is not reachable from this machine (the root `pom.xml` resolves the parent from its snapshots repository) — or build Opencast's `r/20.x` (step 2), which installs it into `~/.m2` |
 | Opencast dies at startup with `Unable to resolve root: missing requirement … osgi.identity=opencast-security-jwt`, root-caused by `osgi.ee; filter:="(&(osgi.ee=JavaSE)(version=21))"` | Karaf started on a JDK older than 21. It resolves its JVM via `JAVA_HOME` / `/usr/libexec/java_home`, **not** your `PATH` — so a stale JDK registered on the system wins over the Java 21 that `java -version` prints. Export `JAVA_HOME` in the shell that runs `bin/start-opencast` |
 | A deployed `management-ui-*` bundle stays unresolved: `missing requirement … osgi.wiring.package=org.opencastproject.assetmanager.api version>=19.0.0 !(>=20.0.0)` | The JAR was built against a different Opencast major than the one it is deployed on. The OSGi import ranges are fixed at compile time — rebuild the bundles against the target major |
 | Opencast build fails in `modules/admin`, `modules/editor` or `modules/studio` with missing sources | Cloned without `--recurse-submodules` — run `git submodule update --init --recursive` and resume |

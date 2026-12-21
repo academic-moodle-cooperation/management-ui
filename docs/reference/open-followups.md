@@ -231,12 +231,12 @@ After the first full pass, decide:
 - **When to revisit**: immediately after the first full pass against staging. The protocol's author should write a one-line decision on each section while the experience is fresh: "still relevant", "could be automated", "covers something CI already does", etc.
 - **Suggested form**: a short follow-up PR after the 1.0 release that either trims, generalizes, or retires the doc based on what the first run taught.
 
-### 8.7 Versioned docs site per `r/NN.x` release line
+### 8.7 Versioned docs site per release
 
-Today the site deploys one version, built from `develop`. Once more than one `r/NN.x` release line is supported in parallel (see [`release.md` → Branching model](../contribute/release.md#branching-model)), an admin on an older line reads docs describing a newer product. A versioned site (one build per supported line, plus a version switcher) would fix that.
+Today the site deploys one version, built from `develop`. Every release ships the same code to every supported Opencast major (see [`release.md` → Branching model](../contribute/release.md#branching-model)), so the docs no longer diverge per major — but an admin on an older *release* still reads docs describing `develop`.
 
-- **When to revisit**: when a second release line exists and the docs meaningfully diverge between lines. Not before — a single-line project doesn't need the machinery.
-- **Suggested form**: build `docs/` from each supported `r/NN.x` branch into a subpath (e.g. `/19.x/`), keep the `develop` build as the default, add a version selector to the VitePress theme config.
+- **When to revisit**: when admins report docs describing features their release lacks. Not before.
+- **Suggested form**: build `docs/` from each release tag into a subpath (e.g. `/20.6/`), keep the `develop` build as the default, add a version selector to the VitePress theme config.
 
 ---
 
@@ -313,20 +313,16 @@ exports (this PR).
   **not** a routine major: it is a shared runtime dependency, so the bump is a
   `@oc-mui/plugin-system` major and ships with the table lift in #505; Dependabot
   ignores lucide majors until then.
-- **Retarget the backend to a released Opencast.** The `backend/` bundles build
-  against `org.opencastproject:base:20-SNAPSHOT`, so external contributors must
-  compile Opencast `r/20.x` from source before they can build or deploy them
-  (see [getting-started/local-backend.md](../contribute/local-backend.md)).
-  Once the parent targets a released Opencast (≥ 17 ships the GraphQL module),
-  prebuilt container images become viable for the full-stack dev setup and the
-  guide gets dramatically shorter.
-  **Currently blocked upstream** (checked 2026-07-29): no released
-  `org.opencastproject:base:19.x` exists in any public Maven repository —
-  Maven Central stops at `18.5` (the 17.x series is missing entirely), and
-  `mvn.opencast.org` is Opencast's third-party mirror, not its own artifacts.
-  `18.5` being on Central proves the upstream publishing pipeline works, so
-  the actionable step is asking the Opencast project to publish the 19.x
-  artifacts; retarget once they exist.
+- **Retarget the backend to a released Opencast — done for releases.** Release
+  and snapshot builds compile against released Opencast minors
+  (`opencast-targets.json`, e.g. `base:19.10` and `base:20.5`), resolved from the
+  AMC Maven repository, which carries Opencast releases that Maven Central does
+  not (Central stops at `18.5`). `develop`'s development poms still pin
+  `base:20-SNAPSHOT`, also resolved from that repository, so nobody has to
+  compile Opencast just to build the bundles. Still open: prebuilt container
+  images for the full-stack dev setup
+  (see [getting-started/local-backend.md](../contribute/local-backend.md)),
+  which would make that guide dramatically shorter.
 
 ### 9.3 Deferred marketplace hardening
 
@@ -375,11 +371,11 @@ once the cause is narrowed down.
 
 ## 12. The plugin-serving HTTP path still says `/management-tool/`
 
-**Status:** parked by decision (2026-08-18, re-confirmed 2026-10-28) — won't-fix on the current release lines.
+**Status:** parked by decision (2026-08-18, re-confirmed 2026-10-28) — won't-fix within the current host major.
 
 The JAR-plugin list is served at `/management-tool/ui/config/plugins.json`, the last functional reference to the product's old name (the Maven module identity was renamed in #220). The path is hardcoded in four places that have to change together: the backend endpoint ([`PluginEndpoint.java`](../../backend/management-config/src/main/java/org/opencastproject/management/ui/config/rest/PluginEndpoint.java): `@Path` and `opencast.service.path`), the shell's [`jarPluginLoader.ts`](../../apps/shell/src/services/jarPluginLoader.ts) (`PLUGINS_JSON_PATH`), `@oc-mui/ui-config`'s `productionAppPluginUrl` default, and the dev proxy in `@oc-mui/vite-config`. There is no redirect, so the rename breaks every deployed `config.json` that names the old path and needs backend, frontend and deployment config to flip in one coordinated release — a cosmetic gain for a breaking cost.
 
-**When to revisit:** the next breaking window — the first release line for a new Opencast major on which config compatibility may be broken (2.0 / OC 21 at the earliest). Whoever cuts that line: [#221](https://github.com/academic-moodle-cooperation/management-ui/issues/221) has the full file list (incl. the E2E mocks, specs and docs that name the path) and the migration notes.
+**When to revisit:** the next breaking window — the first release on which config compatibility may be broken (2.0 / OC 21 at the earliest). Whoever cuts that release: [#221](https://github.com/academic-moodle-cooperation/management-ui/issues/221) has the full file list (incl. the E2E mocks, specs and docs that name the path) and the migration notes.
 
 ## 13. Plugin load paths: open decisions
 

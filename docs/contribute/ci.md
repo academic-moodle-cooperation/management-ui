@@ -42,7 +42,11 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 
 ### `Changeset` ([`.github/workflows/changeset.yml`](../../.github/workflows/changeset.yml))
 
-`pnpm changeset:status` against the PR's base branch. Fails if a versioned package is touched without a changeset. Skipped when the PR's head is a release line (`r/**`): forward and closing merges carry version bumps whose changesets the release already consumed.
+`pnpm changeset:status` against the PR's base branch. Fails if a versioned package is touched without a changeset.
+
+### `JARs` ([`.github/workflows/jars.yml`](../../.github/workflows/jars.yml))
+
+Builds and tests the Maven artifacts with `./mvnw verify`, once per Opencast target in [`opencast-targets.json`](../../opencast-targets.json) — each against the oldest supported minor of its major, the way the release builds it. A change that does not compile against an older target fails here instead of in the release. The JARs are attached to the run for 14 days. A first job checks that the poms are in development state (`pnpm poms:check`). On a push to `develop` the same builds are deployed as snapshots to the AMC Maven repository. Docs-only changes skip it. See [`release.md` → Opencast targets and the product version](./release.md#opencast-targets-and-the-product-version).
 
 ## Reproducing failures
 
@@ -54,6 +58,7 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 | `api-check` | `pnpm api-check` — inspect `git diff packages/*/etc/*.api.md` |
 | `e2e` | `pnpm test:e2e` |
 | `Changeset` | `pnpm changeset:status` |
+| `JARs` | `pnpm poms:check`; for a target: `node scripts/update-maven-versions.mjs --snapshot 19.10 && ./mvnw clean verify`, then `pnpm poms:derive` |
 
 ## API-check failures specifically
 
@@ -90,7 +95,7 @@ WebKit and two tablet emulations — see
 projects are the manual test protocol's per-browser result columns, which a
 human used to walk one at a time.
 
-**Not scheduled.** It runs on push to `develop` and the `r/NN.x` release lines, and on
+**Not scheduled.** It runs on push to `develop`, and on
 demand. These specs break when code changes, not when time passes, so a nightly
 run would mostly re-test an unchanged tree — merge into a long-lived branch is
 the moment a cross-browser regression can actually enter.
@@ -118,7 +123,7 @@ Workflow-only changes still run the full suite — there's no skip for `.github/
 
 ## Branch protection
 
-The long-lived branches (`develop` and the `r/NN.x` release lines) require the `Test` and `Changeset` workflows green before merging. Direct pushes are not blocked at the GitHub level today, but treat them as forbidden — all changes go through PR.
+The long-lived branch `develop` requires the `Test` and `Changeset` workflows green before merging (add `JARs` there too, so a change that breaks an Opencast target cannot be merged). Direct pushes are not blocked at the GitHub level today, but treat them as forbidden — all changes go through PR.
 
 Caution for whoever configures required status checks: `Test`'s jobs are path-filtered (docs-only PRs skip them), and GitHub leaves a required-but-skipped check stuck on "Expected". If `Test` jobs become required checks, docs-only PRs will never turn mergeable — require the `Changeset` job (it runs on every PR) and/or add a same-named no-op job for the ignored paths instead.
 

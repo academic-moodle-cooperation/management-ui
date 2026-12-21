@@ -81,8 +81,9 @@ not install mechanics, is what its UX should be optimized for.
 ## Constraints
 
 - Bound to Opencast; institutions lag several Opencast versions behind, so
-  the project maintains parallel release lines (currently OC 19/20) and must
-  keep parts independently upgradable.
+  every release is built for several Opencast majors in parallel (currently
+  OC 19/20, each from its oldest supported minor) and the project must keep
+  parts independently upgradable.
 - Licensed ECL-2.0; the six plugin contracts are frozen for the 1.x line.
 - Repo content stays generic — no org, user, or host names in docs,
   comments, fixtures, or prompts. Org-specific plugins live outside the tree

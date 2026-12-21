@@ -47,7 +47,7 @@ Match `--since` to your PR's base branch. Nothing worth a release note? `pnpm ch
 
 ## 5. Open the PR
 
-Target **`develop`** — unless you're fixing a bug in an already-released line, where the PR goes to the oldest affected `r/NN.x` branch and is forward-merged from there; the [branching model](./release.md#branching-model) explains the checkbox in the template. The [PR template](../../.github/pull_request_template.md) is the review checklist made explicit: gate green, changeset committed, API reports regenerated where a public surface moved, and docs your change makes stale fixed in the same PR. Commits: short imperative first line, conventional prefixes (`feat`, `fix`, `docs`, …) encouraged but not enforced.
+Target **`develop`** — features and fixes alike; every release ships to all supported Opencast majors from there. The [Opencast targets](./release.md#opencast-targets-and-the-product-version) section explains the checkbox in the template. The [PR template](../../.github/pull_request_template.md) is the review checklist made explicit: gate green, changeset committed, API reports regenerated where a public surface moved, and docs your change makes stale fixed in the same PR. Commits: short imperative first line, conventional prefixes (`feat`, `fix`, `docs`, …) encouraged but not enforced.
 
 Review reads the change against the contracts, not just against the diff. Unsure about a bump level, a changeset wording, or whether you moved a frozen contract? Open the PR as a **draft** and ask — the [contracts](../reference/contracts.md) are public commitments, so over-discussing beats a silent break. Stacking on another open PR is fine: link the parent, GitHub retargets when it merges.
 

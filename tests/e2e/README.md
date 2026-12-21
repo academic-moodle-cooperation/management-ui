@@ -26,8 +26,8 @@ only exists in the built output; reproduce with `pnpm --filter shell preview`.
 ## What runs in CI
 
 The `e2e` job in [.github/workflows/test.yml](../../.github/workflows/test.yml)
-runs the suite on pushes and pull requests targeting `develop` and the `r/**`
-release lines. Playwright reports are uploaded as an artifact when a test fails.
+runs the suite on pushes and pull requests targeting `develop` and the `next/**`
+collection branches. Playwright reports are uploaded as an artifact when a test fails.
 
 ## The two mock backends
 

@@ -27,7 +27,7 @@
  * reference; the word "title" in a sentence is not.
  *
  * Run locally:   pnpm docs:symbol-drift            (base: origin/develop)
- *                pnpm docs:symbol-drift r/19.x     (explicit base ref)
+ *                pnpm docs:symbol-drift next/ui-3.0 (explicit base ref)
  * CI:            .github/workflows/docs.yml
  *
  * Zero dependencies; the file list comes from `git`, so gitignored trees

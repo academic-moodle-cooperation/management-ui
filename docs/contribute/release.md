@@ -1,6 +1,6 @@
 # Releases & versioning
 
-For maintainers. Afterwards you'll know how a version reaches npm and a release line.
+For maintainers. Afterwards you'll know how a version reaches npm and the AMC Maven repository, for every supported Opencast major.
 
 How a change gets from a merged PR to a published version. The day-to-day rules are in [`CONTRIBUTING.md`](../../CONTRIBUTING.md#versioning-changesets-and-deprecations); this page is the deeper reference, plus the operational details a maintainer needs to actually cut a release.
 
@@ -155,60 +155,60 @@ Plugin authors get a one-major-cycle grace window: when the host bumps `PLUGIN_A
 
 ## Branching model
 
-Modeled on the Opencast project's GitFlow-style branching. Two branch roles matter for releases:
-
 | Branch | Role |
 |---|---|
-| **`develop`** | Integration. Feature branches are cut from here and their PRs merge back here, each with a changeset. The latest integrated code — not yet released. `.changeset/config.json`'s `baseBranch` is `develop`. |
-| **`r/NN.x`** | Release lines, named after the Opencast major they target (e.g. `r/19.x` ↔ Opencast 19). Releasing happens **here**: every push runs [`release.yml`](../../.github/workflows/release.yml), which opens a "Version Packages" PR — merging that PR *is* the release. A line is cut from `develop` when its major is ready to ship, and the newest lines are then maintained in parallel (see [Bugfixes across multiple release lines](#bugfixes-across-multiple-release-lines)). |
+| **`develop`** | The one long-lived branch. Feature branches are cut from here and their PRs merge back here, each with a changeset. Releasing happens here too: every push runs [`release.yml`](../../.github/workflows/release.yml), which keeps a "Version Packages" PR open — merging that PR *is* the release, of the npm packages and of the JARs for every supported Opencast major at once. `.changeset/config.json`'s `baseBranch` is `develop`. |
+| **`next/<topic>-<major>`** | A collection branch for a breaking change in several steps (below). Nothing is released from it. |
+| **`preview`** | A throwaway build target for the test box ([below](#the-preview-stage--testing-a-change-before-it-reaches-develop)). |
 
-There is no `main` branch: `develop` collects, the `r/NN.x` lines ship.
+There is no `main` and there are no release lines: one branch builds the JARs for every supported Opencast major, listed in [`opencast-targets.json`](../../opencast-targets.json) (see [Opencast targets and the product version](#opencast-targets-and-the-product-version)). The former `r/19.x` and `r/20.x` lines are retired — see [Retired release lines](#retired-release-lines).
 
 ### Collection branches for a breaking change in several steps
 
-A change that is breaking as a whole and too large for one pull request is collected on a branch named **`next/<topic>-<major>`** (for example `next/ui-3.0`) instead of on `develop`. It keeps `develop` releasable while the steps land one by one: a half-finished major on `develop` would ship with the next sync into a release line.
+A change that is breaking as a whole and too large for one pull request is collected on a branch named **`next/<topic>-<major>`** (for example `next/ui-3.0`) instead of on `develop`. It keeps `develop` releasable while the steps land one by one: a half-finished major on `develop` would ship with the next release.
 
-- **It is cut from `develop`** and deleted after its one closing merge back into `develop`. Nothing is released from it, and it must not start with `r/`: the release, forward-merge and guard workflows react to `r/**`.
-- **Each step is a pull request into the collection branch**, with its changeset, exactly as it would be into `develop`. The same checks run there: `test.yml`, `changeset.yml`, `preview-packages.yml` and `sdk-publish.yml` list `next/**` next to `develop` and `r/**`. The changesets pile up on the branch and are consumed by the first release after the closing merge.
+- **It is cut from `develop`** and deleted after its one closing merge back into `develop`. Nothing is released from it.
+- **Each step is a pull request into the collection branch**, with its changeset, exactly as it would be into `develop`. The same checks run there: `test.yml`, `changeset.yml`, `jars.yml`, `preview-packages.yml` and `sdk-publish.yml` list `next/**` next to `develop`. The changesets pile up on the branch and are consumed by the first release after the closing merge.
 - **`develop` is merged into it** before a step's pull request is opened, after a step's pull request is merged, and at least once a week. Always a merge commit, never a rebase or a squash: open step branches build on its history. CI is run again after every such merge before anything else is merged, because two changes that are green on their own can break the lockfile together.
 - **The closing merge** `next/<topic>-<major>` into `develop` is an ordinary pull request with a merge commit. Merge `develop` into the branch once more right before it, so the pull request shows only the collected change.
 
-### Release lines and the product version
+### Opencast targets and the product version
 
 The single home for the product-version model (PR/issue templates link here):
 
-- **[`VERSION`](../../VERSION)** at the repo root is the **product version** (e.g. `19.0.0`) — distinct from the independently-semver'd npm package versions. Its **major is pinned to the Opencast major the release line targets**: `r/19.x` ships `19.x.y`, `r/20.x` ships `20.x.y`.
-- **`r/NN.x`** are the long-lived release branches, one per supported Opencast major; **`develop`** is the integration branch every feature PR targets. A line is cut from `develop` when its major is ready.
-- **`VERSION` is bumped automatically inside the Version Packages PR**: `pnpm changeset:version` runs [`scripts/bump-product-version.mjs`](../../scripts/bump-product-version.mjs), which keeps the major pinned to the line's Opencast major and derives minor/patch from the npm bumps that PR contains (any minor/major package bump → product minor +1; only patches → product patch +1).
-- [`scripts/update-maven-versions.mjs`](../../scripts/update-maven-versions.mjs) stamps the poms with a textual edit rather than the versions-maven-plugin: one pass sets the project version, the Opencast parent pin, `<opencast.version>` and the scaffold template (not a reactor module), with no JDK or network, so `pnpm line:derive` runs anywhere. The branch always carries **development poms**: project version `<next patch>-SNAPSHOT` (`19.0.2-SNAPSHOT`), Opencast parent and `<opencast.version>` at `MAJOR-SNAPSHOT` (`19-SNAPSHOT`). At release time the workflow builds a **release commit** on top of the branch tip with the project version set to `VERSION` and the Opencast parent pinned to the **`MAJOR.MINOR` of the product version** (`19.0.1` → `org.opencastproject:base:19.0`), no `-SNAPSHOT` anywhere. That commit is tagged and published but **never pushed to a branch** — the tag is its only ref — so **the JAR artifacts carry the product version**: tag `v19.0.1` ships `management-ui-graphql-19.0.1.jar` (and the other `management-ui-*-19.0.1.jar` bundles). Afterwards the workflow commits the next development version to the branch. The Version PR does not touch the poms.
-- Fixes flow **oldest affected line → newer lines → `develop`** via forward merges (merge commits, never squash) — the full flow is [Bugfixes across multiple release lines](#bugfixes-across-multiple-release-lines) below.
+- **[`opencast-targets.json`](../../opencast-targets.json)** lists the Opencast versions every release is built for: **one entry per supported major, naming the oldest minor we support** — for example `["19.10", "20.5"]`. Each target's JARs are compiled against exactly that minor.
+- **Why the oldest minor.** The Maven bundles (`management-ui-config`, `management-ui-graphql`, `management-ui-core`) bake their OSGi `Import-Package` ranges in at compile time, and the bundle plugin derives them from the Opencast version it compiles against: `[MAJOR.MINOR, MAJOR+1)`. A JAR built against `19.10` therefore requires `[19.10,20)` — it runs on 19.10 and every newer 19.x, refuses to start on 19.9, and refuses to start on 20 (`missing requirement … osgi.wiring.package=org.opencastproject.assetmanager.api version>=19.10.0 !(>=20.0.0)`). To support an older minor, lower the entry; its Opencast artifacts must be in the AMC Maven repository first (Opencast publishes no release artifacts to Maven Central), and the release checks that before it publishes anything.
+- **[`VERSION`](../../VERSION)** at the repo root is the **product version** (e.g. `20.6.0`) — distinct from the independently-semver'd npm package versions. Its **major is the newest target's major** (the development default); its **minor and patch are shared by every target**. A release of `20.6.0` with the targets above publishes `management-ui-*-19.6.0.jar` (Opencast 19.10+, tag `v19.6.0`) and `management-ui-*-20.6.0.jar` (Opencast 20.5+, tag `v20.6.0`).
+- **`VERSION` is bumped automatically inside the Version Packages PR**: `pnpm changeset:version` runs [`scripts/bump-product-version.mjs`](../../scripts/bump-product-version.mjs), which keeps the major and derives minor/patch from the npm bumps that PR contains (any minor/major package bump → product minor +1; only patches → product patch +1).
+- **The poms are stamped by [`scripts/update-maven-versions.mjs`](../../scripts/update-maven-versions.mjs)** with a textual edit rather than the versions-maven-plugin: one pass sets the project version, the Opencast parent pin, `<opencast.version>` and the scaffold template (not a reactor module), with no JDK or network. `develop` always carries **development poms** — project version `<VERSION next patch>-SNAPSHOT` (`20.6.1-SNAPSHOT`), Opencast parent and `<opencast.version>` at `<VERSION major>-SNAPSHOT` (`20-SNAPSHOT`). `pnpm changeset:version` re-stamps them, so the Version PR moves the poms to the next development version together with `VERSION`; `pnpm poms:derive` does the same by hand and `pnpm poms:check` (run by `jars.yml`) fails on a drift. A release stamps the poms per target in a **release commit** that only its tag points to; a snapshot or PR build stamps them in the CI runner only.
+- **The shell is built per target too.** The shell pom hands the project version to the frontend build (`VITE_APP_VERSION=${project.version}`), so a JAR stamped `19.6.0` carries a shell that shows `19.6.0` and publishes Opencast major 19 at boot (`setOpencastMajor`) — the major plugins ask about through `supportsOpencastMajor`. This holds for every Maven build: a release tag, a snapshot, or `develop`'s development poms (`20.6.1-SNAPSHOT`). Only `pnpm dev`/`pnpm build` outside Maven fall back to `VERSION`.
+- **Adding a major** (say 21): add `"21.0"` (or the oldest 21 minor you support) to `opencast-targets.json`, set `VERSION`'s major to 21 in the same change (keep minor and patch), add `schema-21.graphql` ([below](#features-that-need-a-newer-opencast-major)) and run `pnpm poms:derive`. Every PR then builds against 21 as well, and the next release publishes it. If that change carries no changeset, the next push to `develop` already releases the new target at the current `VERSION`.
+- **Dropping a major**: remove its entry. Its last release stays published and tagged.
+- **Locally**, `./mvnw verify` builds the development poms against `<VERSION major>-SNAPSHOT`. To build a target the way CI does: `node scripts/update-maven-versions.mjs --release 19.10 && ./mvnw clean verify`, then `pnpm poms:derive` to return to development poms. Use `clean` when you switch targets — stale `target/` output keeps the previous target's ranges.
 
 ### The everyday loop
 
 1. Branch a feature off `develop`; open a PR back into `develop` **with a changeset** (CI enforces it).
-2. Features accumulate on `develop` along with their changesets.
-3. To release, push the release line — branch `r/NN.x` from `develop` for a new major, or merge `develop` into the existing line. When syncing into an *older* line, leave out what needs a newer Opencast — see [Features that need a newer Opencast major](#features-that-need-a-newer-opencast-major).
-4. On that line, the changesets action opens a **"Version Packages" PR** (version bumps + changelog).
-5. Merge that PR → the action publishes the bumped packages to npm, creates the per-package tags plus the product tag `vNN.x.y`, and cuts a GitHub Release.
-6. Forward-merge the line back toward `develop` so the version bumps flow back.
+2. CI builds and tests the JARs for every Opencast target on that PR ([`jars.yml`](../../.github/workflows/jars.yml)), so a change that does not compile against the oldest supported minor of a major fails before it is merged. The JARs are attached to the run for 14 days.
+3. Merged changes accumulate on `develop`. Every push to `develop` publishes snapshot JARs (`<MAJOR>.<MINOR>.<next patch>-SNAPSHOT`, one per target) to the AMC snapshots repository and updates the Version Packages PR.
+4. To release, **merge the Version Packages PR**. The release workflow publishes the bumped packages to npm, then the JARs for every target, and tags and releases each target as `vNN.x.y` — see [Cutting a release](#cutting-a-release).
 
 Where a change goes:
 
-- **Features and ordinary fixes** go to `develop`. They never land on a release line directly; the line receives them through the sync in step 3.
-- **Only an urgent bugfix** for what is already deployed lands on the release line itself, and is forward-merged to `develop` afterwards (see [Bugfixes across multiple release lines](#bugfixes-across-multiple-release-lines)).
-- **Staging is built from the release line**, so `develop` is synced into it before every staging deploy, whether or not a release follows. A change merged into `develop` is therefore not on staging until the next sync and deploy.
+- **Everything goes to `develop`** — features and fixes alike. There is no other branch a change could need to reach.
+- **Staging is built from `develop`**, so a change is on staging with the next staging deploy after its merge.
 - **Every PR references the issue it works on** with `refs #123`. That keyword is what moves the issue on the planning board, through to `testing` once the build on staging contains it — see [Issue workflow](./issue-workflow.md#status).
 
 ### The preview stage — testing a change before it reaches `develop`
 
-Staging runs the release line, which receives `develop` through a sync before each staging deploy, so `develop` must only receive changes that have already been looked at. Anything a human should see first goes through the **preview stage**:
+Staging runs `develop`, so `develop` must only receive changes that have already been looked at. Anything a human should see first goes through the **preview stage**:
 
 | Stage | Branch | Environment | Content |
 |---|---|---|---|
 | Development | feature branch, PR | your dev server (`pnpm dev` against the test box) | one change |
 | **Preview** | `preview` | the test box | `develop` plus every open PR labelled `preview` |
-| Staging | `r/NN.x`, synced from `develop` | staging | everything merged and reviewed |
-| Production | tag `vNN.x.y` on `r/NN.x` | production | released versions only |
+| Staging | `develop` | staging | everything merged and reviewed |
+| Production | tags `vNN.x.y`, one per Opencast target | production | released versions only |
 
 `preview` is a **throwaway build target, not a branch anyone works on**: it is regenerated as `develop` (`main` in the plugins repository) plus the PRs that carry the `preview` label, built on the test box, and never merged anywhere. When the test is done, the PR merges into `develop` as usual and the label comes off.
 
@@ -224,13 +224,14 @@ Two candidates that conflict with each other show up here, before either reaches
 
 ### Features that need a newer Opencast major
 
-Most changes are Opencast-agnostic and should reach every supported line. Some depend on an API that exists only from a given major on — the first case is playlists (the GraphQL playlist API, Opencast 20+). The everyday loop does not change for them: they land on `develop`, get tested there together with everything else, and ship with the next release of each line that can run them. What changes is the sync into older lines.
+Most changes are Opencast-agnostic and reach every target with the next release. Some depend on an API that exists only from a given major on — the first case is playlists (the GraphQL playlist API, Opencast 20+). They land on `develop` like everything else and ship to every target; the targets that cannot run them hide them.
 
-1. **The schema is the contract, and it is shared.** `packages/query` commits one SDL per supported major (`schema-19.graphql`, `schema-20.graphql`, …) on every branch; codegen runs against the newest one, so the generated code is identical on every line. `pnpm schema:validate` (part of `codegen:check`) enforces that each schema is a strict superset of the previous major's and that every document is valid against every schema it may meet.
+1. **The schema is the contract, and it is shared.** `packages/query` commits one SDL per supported major (`schema-19.graphql`, `schema-20.graphql`, …); codegen runs against the newest one, so the generated code is identical for every target. `pnpm schema:validate` (part of `codegen:check`) enforces that each schema is a strict superset of the previous major's and that every document is valid against every schema it may meet.
 2. **Put major-specific operations in `queries.ocNN.graphql`.** A document that only an Opencast NN backend can answer (the playlist operations, `queries.oc20.graphql`) lives in a file named after that major; the validator checks it against that major and newer only. Everything in `queries.graphql` must work on every supported major.
-3. **Gate at build/run time, never by reverting.** The shell publishes the major it was built for (`VERSION`'s major, via `setOpencastMajor`); a plugin asks `supportsOpencastMajor(20)` from `@oc-mui/utils` before it uses a major-specific hook and hides the feature with a clear notice otherwise. Java code against newer Opencast APIs lives in the backend bundle, which is built per major anyway. Nothing is reverted on a sync branch any more: the same code ships on every line, the older backend simply never receives the operations it lacks.
+3. **Gate at run time, never by leaving code out.** Each target's shell publishes the major it was built for (`setOpencastMajor`, see [above](#opencast-targets-and-the-product-version)); a plugin asks `supportsOpencastMajor(20)` from `@oc-mui/utils` before it uses a major-specific hook and hides the feature with a clear notice otherwise. The same code ships to every target; the older backend simply never receives the operations it lacks.
+4. **Java is compiled against every target.** `jars.yml` builds the backend against the oldest minor of each major, so Java that needs an Opencast API the oldest target lacks fails there. When the first such case comes up, it needs a per-major split (a Maven profile with a source folder per major, selected by the target); until then the backend source is the same for every target.
 
-Features that work on every major need nothing special: no label, and the next `develop → r/NN.x` sync carries them. "Oldest line first" applies to **bugfixes** on a release line, not to features — see [Bugfixes across multiple release lines](#bugfixes-across-multiple-release-lines).
+Features that work on every major need nothing special.
 
 ## Cutting a release
 
@@ -238,46 +239,49 @@ Features that work on every major need nothing special: no label, and the next `
 
 Before any release — and especially before the first public 1.0 cut or any major bump of a contract-stable package — run the [release test protocol](./test-protocol.md). It's the integration-level gate that complements `pnpm verify`'s mechanical checks.
 
-The automation lives in [`.github/workflows/release.yml`](../../.github/workflows/release.yml), which runs the [`changesets/action`](https://github.com/changesets/action) on every push to an **`r/**`** release line (see [Branching model](#branching-model)). It can also be started manually via `workflow_dispatch`, but a branch guard in the workflow makes it a no-op unless it runs on an `r/` branch — dispatching it from `develop` does nothing. The release flow:
+The automation lives in [`.github/workflows/release.yml`](../../.github/workflows/release.yml). It runs on every push to `develop`, and by hand via `workflow_dispatch` (a branch guard makes it a no-op anywhere but `develop`). The release flow:
 
-1. **Push the release line `r/NN.x`** (branch from `develop`, or update an existing line). On the push, the action opens (or updates) a **"Version Packages" PR** against that line that aggregates the pending `.changeset/*.md` files into version bumps and changelog updates.
-2. **Review and merge the Version Packages PR.** This commits the version bumps, regenerated changelogs, and consumes the `.changeset/*.md` files. The PR is opened with the workflow token, so **no CI workflows run on it** (only `version-pr-guard.yml`, which runs on every Version PR); the merge decision rests on the line's own CI being green, which the PR does not change — it touches only versions, changelogs and the product version stamps.
-3. **The action publishes.** When that merge lands and no changesets remain, the same workflow runs `pnpm changeset:publish`, which calls `npm publish` for every bumped package and creates matching per-package git tags, plus the product tag `vNN.x.y` and a GitHub Release. Then forward-merge the release line back toward `develop`.
-4. **The JARs are published, signed, to the AMC Maven repository; the release commit is tagged; the line moves on to the next `-SNAPSHOT`.** On every line (newest or not), the release leg uploads the `org.amc.management` artifacts to `https://mvn.academic-moodle-cooperation.org/releases`. The branch stays `-SNAPSHOT` throughout; the release is built from a throwaway commit, like `maven-release-plugin` does. The steps, in order:
-   - **Pre-flight.** If the tag `v<VERSION>` already exists, this version is released and the rest is skipped (forward merges, re-runs). Otherwise `VERSION` must be semver and the Opencast parent `org.opencastproject:base:<MAJOR.MINOR>` must exist in the AMC repository (publish it there first). The "already published" probe targets the feature pom (`management-ui-feature-<VERSION>.pom`, the last module deployed), and only an HTTP 404 means "not published" — any other status fails the step.
-   - **Release commit.** `update-maven-versions.mjs --release` rewrites the poms on a detached checkout of the branch tip and the job commits `chore(release): <VERSION>`. It fails if any `-SNAPSHOT` is left or the parent pin is not `MAJOR.MINOR`. This commit is not pushed to a branch.
-   - **Build and test without secrets.** `./mvnw verify` runs `pnpm install`, the frontend build and the unit tests — all third-party code runs here, before any credential exists in the job.
-   - **Sign and deploy.** Only now does a second `setup-java` run write the Maven credentials and import the GPG key, and `./mvnw -Prelease -DdeployAtEnd=true -DskipTests deploy` signs and uploads. The pnpm/frontend executions are skipped (`-Dskip.installnodepnpm -Dskip.pnpm -Dexec.skip`), reusing the build output, so no dependency script runs next to the secrets. `deployAtEnd` uploads nothing until every module has built and been signed.
-   - **Product tag + GitHub Release** on the release commit, after the deploy: a tag means "published", and a failed deploy is simply retried by a re-run (no tag yet).
-   - **Next development version.** `update-maven-versions.mjs --next` commits `chore(release): prepare next development version <X.Y.Z+1>-SNAPSHOT` to the branch tip (poms to `-SNAPSHOT`, parent pin to `MAJOR-SNAPSHOT`); the release commit is *not* its parent. It also runs when the version was already tagged and the poms still lag, and is a no-op otherwise. The push uses the workflow token (which does not trigger another run); if the branch is protected and rejects it, the same commit is opened as a PR `chore/next-dev-r-NN.x` instead.
+1. **Merge your PRs into `develop`.** On each push the [`changesets/action`](https://github.com/changesets/action) opens (or updates) a **"Version Packages" PR** that aggregates the pending `.changeset/*.md` files into version bumps and changelog updates, bumps `VERSION` and moves the poms to the next development version.
+2. **Review and merge the Version Packages PR.** The PR is opened with the workflow token, so **no CI workflows run on it**; the merge decision rests on `develop`'s own CI being green, which the PR does not change — it touches only versions, changelogs, `VERSION` and the pom versions.
+3. **The release runs**, on the push that merged it. The release source is the last commit that changed `VERSION` — that merge — so every target is built from it, even one that a later run completes. Three jobs, in order:
+   - **Plan** — no secrets, nothing published yet. For every target that has no tag yet it checks that the target's Opencast artifacts (`org.opencastproject:base` and every Opencast dependency of the root pom, at the target version) are in the AMC repository, and whether our own JARs of that version are already there: complete (root pom and feature pom present — the target only needs its tag), absent (to publish), or half-uploaded (root present, feature missing — an error). **Any problem fails the run here, before npm**, so a release never stops halfway because of something that could be known up front.
+   - **npm** — `pnpm changeset:publish` publishes every bumped package and pushes the per-package git tags.
+   - **JARs, one job per target**, only after npm succeeded, independent of each other:
+     - **Release commit.** `update-maven-versions.mjs --release <target>` stamps the poms (project version `<MAJOR>.<MINOR>.<PATCH>`, Opencast parent and `<opencast.version>` at the target, no `-SNAPSHOT`) and the job commits `chore(release): <version> for Opencast <target>+` on top of the release source. This commit is never pushed to a branch — its tag is its only ref — so what is tagged is exactly what is published.
+     - **Build and test without secrets.** `./mvnw verify` runs `pnpm install`, the frontend build (stamped with this target's version) and the unit tests — all third-party code runs here, before any credential exists in the job.
+     - **Sign and deploy.** Only now does a second `setup-java` run write the Maven credentials and import the GPG key, and `./mvnw -Prelease -DdeployAtEnd=true -DskipTests deploy` signs and uploads to `https://mvn.academic-moodle-cooperation.org/releases`. The pnpm/frontend executions are skipped (`-Dskip.installnodepnpm -Dskip.pnpm -Dexec.skip`), reusing the build output, so no dependency script runs next to the secrets. `deployAtEnd` uploads nothing until every module has built and been signed.
+     - **Tag + GitHub Release** `vNN.x.y` on the release commit, after the deploy: a tag means "published". The notes start at the previous tag of the same major (the tags are not on a branch, so GitHub cannot find it through the history), name the Opencast range the JARs require and the plugin runtime API version. Only the newest major is marked as the repository's latest release.
 
-   Because the tagged commit is off the branch, `git log` on the branch never shows release poms, forward merges carry no release-state files, and `gh release --generate-notes` has to find the previous release by tag rather than by ancestry — check the generated notes of the first release.
+What happens when something fails — every step is idempotent, so the answer is almost always "fix the cause, then **Re-run failed jobs**":
 
-   If an upload still fails midway, the repository keeps what arrived and rejects re-uploads of the same version. The feature pom (the last module) is then missing, so a re-run retries the deploy and fails on the modules already there: delete the partial `org/amc/management/**/<VERSION>/` directories from the repository, then re-run the workflow.
+| What fails | State afterwards | What to do |
+|---|---|---|
+| Plan (an Opencast artifact missing from the AMC repository, a half-uploaded version, an invalid `opencast-targets.json`) | Nothing published | Upload the Opencast version, delete the partial `org/amc/management/**/<version>/` directories, or fix the file — then re-run |
+| npm publish | Possibly some packages on npm; no JARs, no product tags | Re-run failed jobs: `changeset publish` skips what is already on npm |
+| One target's build or deploy | npm published, the other targets released, this target untagged | Re-run failed jobs. A deploy that broke off midway shows up in the next plan as half-uploaded: delete the partial directories first. A build that fails because of the code needs a patch release — `jars.yml` on every PR is there so this does not happen |
+| Tag or GitHub Release | The JARs are uploaded, no tag | Re-run: the plan finds the JARs complete and the target only gets its tag and release |
 
-   Required repository secrets: `MVN_DEPLOY_USER` and `MVN_DEPLOY_PASSWORD` (deploy credentials for the repository), `MAVEN_GPG_PRIVATE_KEY` (ASCII-armored private signing key) and `MAVEN_GPG_PASSPHRASE`. Signing is the `release` profile in the root `pom.xml` (`maven-gpg-plugin`, passphrase from `MAVEN_GPG_PASSPHRASE`); local builds are unsigned unless you pass `-Prelease`.
+A later push to `develop` also completes a missing target — built from the same release source — as long as no changesets are pending; re-running the failed run is the direct way.
+
+Required repository secrets: `MVN_DEPLOY_USER` and `MVN_DEPLOY_PASSWORD` (deploy credentials for the AMC repository, releases and snapshots), `MAVEN_GPG_PRIVATE_KEY` (ASCII-armored private signing key) and `MAVEN_GPG_PASSPHRASE`. Signing is the `release` profile in the root `pom.xml` (`maven-gpg-plugin`, passphrase from `MAVEN_GPG_PASSPHRASE`); local builds and snapshots are unsigned.
 
 The workflow runs `changesets/action` v2 on top of Changesets CLI 3 (since 2026-10-28). CLI 3 needs Node 22.11 or newer, which is why the root `engines` floor moved from 20 to 22.11 (Node 20 reached end of life in April 2026) and every workflow runs on Node 22. Two consequences of that pair worth knowing: `privatePackages` in `.changeset/config.json` keeps private packages versioned but untagged (CLI 3 would otherwise stop versioning them, which breaks the "every package is versioned" rule above), and `changeset version` now exits non-zero when nothing is pending, so never chain it into a script that must succeed on an empty queue.
 
 There is no manual `pnpm publish` step — the single exception is the one-time [first-release bootstrap](#first-release-bootstrap--one-time-checklist), which has to run before the first release because OIDC cannot create a package that does not exist yet. If a release goes sideways, deprecate the bad version with `npm deprecate` rather than unpublishing.
 
-If a manual publish is ever unavoidable (a registry incident, a bootstrap of a brand-new package), publish only from a **fresh clone of the release line at the tagged commit**, after `pnpm install --frozen-lockfile && pnpm build` — never from a working checkout with local edits, uncommitted changesets or a stale `dist/`. A stale local build once packed an SDK whose `dist/` did not match its sources; a fresh checkout is the only guard against that.
+If a manual publish is ever unavoidable (a registry incident, a bootstrap of a brand-new package), publish only from a **fresh clone at the tagged commit**, after `pnpm install --frozen-lockfile && pnpm build` — never from a working checkout with local edits, uncommitted changesets or a stale `dist/`. A stale local build once packed an SDK whose `dist/` did not match its sources; a fresh checkout is the only guard against that.
 
-## Bugfixes across multiple release lines
+## Bugfixes
 
-Like Opencast, we support the newest release lines in parallel (Opencast itself supports three majors, e.g. 18/19/20). `release.yml` triggers on every `r/**` push with a per-branch concurrency group, so **each line is an independent release machine** — the Opencast flow ("fix the oldest affected line, forward-merge upward") maps directly:
+A fix lands on `develop` with a changeset, like any other change, and ships with the next release to every Opencast target. There is no backport and no forward merge: one branch, one fix, one release.
 
-1. **Fix the oldest affected line.** PR (fix + changeset, usually `patch`) against e.g. `r/18.x`, merge it there.
-2. **Forward-merge before releasing** — `r/18.x → r/19.x → r/20.x → develop`, one PR each, merged as **merge commits** (never squash — squash diverges the histories permanently). Two pieces of automation carry this rule so nobody has to remember it:
-   - `forward-merge.yml` opens (or refreshes) the PR to the next line up on every `r/**` push, so the pending chain is always visible.
-   - the **forward-merge gate** in `release.yml` aborts an older line's release, on the push that merged its Version PR and before anything is tagged or published, while any changeset that PR consumed never reached a newer line (`version-pr-guard.yml` expresses the same rule on the Version PR itself, but PRs opened with the workflow token get no workflow runs, so the release-time gate is the enforced one). Two kinds of changeset are exempt because they never travel upward by design: an **empty** changeset (no package in its front matter — the placeholder a post-release sync into an older line needs to satisfy `Changeset present`) and one whose text contains the marker `line-only` (a line's own schema pin, for example); write that word into any changeset that must stay on one line — the failure mode it prevents is silent: releasing first carries the changeset **deletion** upward, and the fix ships on the newer line without a version bump or changelog entry.
-   Forward-merging *before* any line's Version PR is merged carries the **changeset file** to every line, so each line's own Version PR consumes its own copy and produces that line's patch release (e.g. `1.0.3` on the 18-line and `2.1.1` on the 19-line, each with the fix in its changelog).
-3. **Resolve version metadata toward the newer line.** Forward merges conflict in `package.json` versions, `CHANGELOG.md`s, and `VERSION`: always keep the **target (newer) line's** values and take only the fix itself. The GraphQL schemas and the generated code are **not** line-local any more (one SDL per major, generated from the newest — see [Features that need a newer Opencast major](#features-that-need-a-newer-opencast-major)); they merge like any other file. The Opencast parent pin in the poms and the scaffold template follow `VERSION`'s major, and the pom versions are line-local too: after restoring `VERSION`, run `pnpm line:derive` and the pins are right again (the poms stay in development state: it keeps their `-SNAPSHOT` version and only re-derives the pins). `VERSION` is per-line by design (`18.5.1` on `r/18.x`, `19.2.0` on `r/19.x`) and is bumped **automatically** inside the Version PR; the Maven/JAR versions follow it at release time — see [Release lines and the product version](#release-lines-and-the-product-version). Two traps to know: a merge into a line is often **conflict-free and still wrong** — the first `develop → r/NN.x` sync after a closing merge (`r/NN.x → develop`) finds develop already *containing* the line and silently takes develop's version of every line-local file, so compare the merge result against the target line (`git diff --name-status` right after the raw merge) before trusting it; and `line-pins-guard.yml` fails any PR against `r/NN.x` whose `VERSION` major or Opencast parent version does not match the line, so such a merge cannot land unnoticed (tracked for a structural fix in #443).
-4. **Release each line independently** by merging its Version PR whenever that line wants to ship. There is no required ordering between lines.
-5. **Only the newest line publishes npm — and only it creates package tags.** `release.yml` computes the newest existing `r/NN.x` at run time: the newest line runs `changeset publish` (npm + per-package git tags, npm-tagged `latest` — correct by construction). An **older line touches neither npm nor the package tags**: the lines carry identical package versions, and a git tag name can exist only once — so an older line's release leg produces only its product tag (`vNN.x.y`) and GitHub Release. Older lines ship as JARs. No manual `npm dist-tag` repointing exists anymore.
-6. **Every line rebuilds its own backend bundles.** The Maven bundles (`management-ui-config`, `management-ui-graphql`, `management-ui-core`) bake their OSGi `Import-Package` ranges in at compile time, so a JAR built against one Opencast major refuses to start on the next (`missing requirement … osgi.wiring.package=org.opencastproject.assetmanager.api version>=19.0.0 !(>=20.0.0)`). Each line therefore ships its own JARs, built from that line's `org.opencastproject:base` parent. The npm packages carry no such constraint — that asymmetry is exactly why the two artifact families are versioned differently.
+A **hotfix for an already released state while `develop` is not releasable** has no automated path yet. Keep `develop` releasable instead — the preview stage and the `next/` collection branches exist for that. Cutting a branch from a tag would need its own decision on how its npm packages (npm's `latest` tag) and its JAR versions are published.
 
-**Alternative (cherry-pick/backport):** land the fix on `develop` first and cherry-pick it (with its changeset) onto each supported line. Changesets handles this equally well, and it avoids the version-metadata conflicts of step 3 — at the price of one backport PR per line and no shared history. Use it as the fallback when a forward-merge would drag along commits a line must not receive; the default remains the Opencast-style flow above (decided in #236).
+## Retired release lines
+
+Until this model, every Opencast major had its own release line: `r/19.x` (last release `v19.4.0`) and `r/20.x` (last release `v20.5.0`), with fixes forward-merged oldest line first. They receive nothing any more. Their tags stay. Because a branch runs its own copy of a workflow, a push to a retired line would still start its old `release.yml` — the lines must stay locked in the branch protection settings.
+
+The first release from `develop` continues the shared numbering: with `VERSION` at `20.5.0` and a minor bump pending, it publishes `20.6.0` and `19.6.0` — the 19 target jumps from `19.4.0` to `19.6.0`.
 
 ## npm authentication: tokenless via Trusted Publishing (OIDC)
 
@@ -287,7 +291,7 @@ The one wrinkle is the **first publish of each package**: OIDC cannot create a p
 
 ## First-release bootstrap — one-time checklist
 
-> Run this **once**, before the first release ever cut from a release line. Everything here is manual by necessity; after step 4 the repo never publishes off-CI again. Every step needs maintainer rights (npm account with publish access, GitHub repo admin) — none of it can be done from CI or by an agent.
+> Run this **once**, before the first release ever. Everything here is manual by necessity; after step 4 the repo never publishes off-CI again. Every step needs maintainer rights (npm account with publish access, GitHub repo admin) — none of it can be done from CI or by an agent.
 >
 > **Done on 2026-10-16** from `r/20.x` (recorded in [#236](https://github.com/academic-moodle-cooperation/management-ui/issues/236)): the 15 packages were first-published by hand, the Trusted Publishers configured, and the first CI release `v20.1.0` ran tokenless. The checklist stays here as the procedure for the first publish of any *new* SDK package; the boxes below are the template, not the status.
 
@@ -295,7 +299,7 @@ The one wrinkle is the **first publish of each package**: OIDC cannot create a p
 
 - [ ] You are a member of the [`@oc-mui` npm org](https://www.npmjs.com/org/oc-mui) with publish rights.
 - [ ] You have admin access to the GitHub repo (step 1 changes a repo setting).
-- [ ] `pnpm verify` is green on the release line you are bootstrapping from.
+- [ ] `pnpm verify` is green on `develop`.
 - [ ] `pnpm test:sdk-publish` is green — the Verdaccio smoke test is the acceptance gate that the shipped artifacts actually install and type-check outside the workspace. Bootstrapping without it means the first thing on npm is unverified.
 
 **1. Repo setting — let the action open the Version PR**
@@ -305,7 +309,7 @@ The one wrinkle is the **first publish of each package**: OIDC cannot create a p
 **2. Publish each SDK package once, by hand**
 
 - [ ] `npm login` — interactive, with 2FA. Nothing is stored in the repo; there is no CI token at any point.
-- [ ] From the **release line** (`r/NN.x`, not `develop`), with a clean tree and a fresh build:
+- [ ] From a fresh clone of `develop`, with a clean tree and a fresh build:
 
   ```bash
   pnpm install --frozen-lockfile && pnpm turbo run build build:types && pnpm publish -r --access public --no-git-checks
@@ -325,7 +329,7 @@ The one wrinkle is the **first publish of each package**: OIDC cannot create a p
 
 **4. Verify the tokenless path before relying on it**
 
-- [ ] Cut a throwaway patch release on the release line (an `--empty` changeset is enough) and confirm the workflow publishes without a token, and that the product tag `v$(cat VERSION)` + GitHub Release appear.
+- [ ] Cut a throwaway patch release (an `--empty` changeset is enough) and confirm the workflow publishes without a token, and that the product tags (`vNN.x.y`, one per Opencast target) + GitHub Releases appear.
 
 **5. Afterwards**
 
