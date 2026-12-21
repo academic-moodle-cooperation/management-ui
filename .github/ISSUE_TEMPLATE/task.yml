@@ -85,9 +85,8 @@ body:
     attributes:
       label: Oldest affected Opencast major
       description: |
-        The oldest Opencast major this work applies to. It determines which
-        release line (`r/NN.x`) the change lands on — the PR targets the line
-        of the oldest affected major (see
+        The oldest Opencast major this work applies to. Every change lands on
+        `develop` and ships to all Opencast targets (see
         [Releases & versioning](https://github.com/academic-moodle-cooperation/management-ui/blob/develop/docs/contribute/release.md)).
         Leave blank if unsure or not applicable.
       options:

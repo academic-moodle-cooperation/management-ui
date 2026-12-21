@@ -454,12 +454,11 @@ const TRANSITIONS = {
 };
 
 /**
- * A merge counts only on the branches staging is built from: the default branch
- * and the release lines (`r/…`). A merge into a collection branch (`next/…`) or
- * a feature branch leaves the issue in progress; it counts once that branch
- * itself is merged.
+ * A merge counts only on the branch staging is built from: the default branch
+ * (`develop`). A merge into a collection branch (`next/…`) or a feature branch
+ * leaves the issue in progress; it counts once that branch itself is merged.
  */
-const mergeCounts = (pr) => pr.base?.ref === pr.base?.repo?.default_branch || /^r\//.test(pr.base?.ref ?? "");
+const mergeCounts = (pr) => pr.base?.ref === pr.base?.repo?.default_branch;
 
 function ruleForEvent(pr, action) {
   if (["opened", "reopened", "ready_for_review"].includes(action)) return TRANSITIONS.prOpened;

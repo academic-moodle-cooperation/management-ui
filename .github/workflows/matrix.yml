@@ -25,11 +25,9 @@ name: Browser matrix (E2E)
 on:
   push:
     branches:
-      # The long-lived branches of the Opencast-style model (release.md ->
-      # "Branching model"): `develop` integrates, the `r/NN.x` lines ship.
-      # There is no `main`.
+      # The one long-lived branch (release.md -> "Branching model"): everything
+      # integrates and ships from `develop`. There is no `main`.
       - develop
-      - "r/**"
     paths-ignore:
       # A push that only touches prose cannot change how a browser renders the
       # app, and this run costs ~16 minutes. GitHub skips the workflow only when

@@ -6,8 +6,8 @@ name: Docs sync
 #                        the Actions tab.
 # - push to develop    — checks the docs site still builds after every merge
 #                        to develop. (There is no `main` branch in this repo;
-#                        long-lived branches are `develop` and the `r/NN.x`
-#                        release lines.) While Actions billing is unresolved
+#                        `develop` is the one long-lived branch.) While Actions
+#                        billing is unresolved
 #                        this trigger is inert; it starts working on its own
 #                        once billing is restored.
 #

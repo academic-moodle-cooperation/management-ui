@@ -1,0 +1,131 @@
+name: JARs
+
+# Builds the Maven artifacts (backend bundles, the shell bundle, the Karaf
+# feature) for every Opencast target in opencast-targets.json
+# (docs/contribute/release.md -> "Opencast targets").
+#
+#   pull_request   The compile + test gate for every target: a change that does
+#                  not build against the OLDEST supported minor of a major fails
+#                  here, not in the release. The JARs are attached to the run as
+#                  downloadable artifacts (14 days).
+#   push develop   Same build, then deploys the result as <MAJOR>.<MINOR>.<next
+#                  patch>-SNAPSHOT to the AMC snapshots repository, per target.
+#
+# Each build stamps the poms for its target in the runner only (snapshot state,
+# never committed): project version <MAJOR>.<MINOR>.<next patch>-SNAPSHOT,
+# Opencast parent at the target, e.g. 19.10. Releases are release.yml's job.
+
+on:
+  pull_request:
+    branches: [develop, "next/**"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".changeset/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - LICENSE
+  push:
+    branches: [develop]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".changeset/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jars-${{ github.ref }}
+  # A newer push supersedes a PR build; snapshot deploys on develop run to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  targets:
+    name: Opencast targets
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Poms are in development state
+        # VERSION, opencast-targets.json and the poms must agree: the poms carry
+        # <VERSION next patch>-SNAPSHOT and the <VERSION major>-SNAPSHOT pins.
+        # `pnpm poms:derive` fixes a drift.
+        run: node scripts/update-maven-versions.mjs --check
+
+      - name: Read the targets
+        id: targets
+        run: echo "targets=$(node scripts/update-maven-versions.mjs --targets)" >> "$GITHUB_OUTPUT"
+
+  jars:
+    name: Opencast ${{ matrix.target.opencast }}+
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.targets) }}
+    env:
+      OPENCAST: ${{ matrix.target.opencast }}
+      SNAPSHOT: ${{ matrix.target.snapshot }}
+      # Deploy only from pushes to develop in the main repository.
+      DEPLOY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && github.repository == 'academic-moodle-cooperation/management-ui' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Stamp the poms for this target (runner only)
+        run: node scripts/update-maven-versions.mjs --snapshot "${OPENCAST}"
+
+      - name: Ensure .local-plugins exists
+        run: mkdir -p .local-plugins
+
+      - name: Setup Java for Maven
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build and test (no secrets in the environment)
+        # The shell pom hands the stamped project version to the frontend build,
+        # so the shell carries this target's version and Opencast major.
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Attach the JARs to the run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: management-ui-${{ matrix.target.snapshot }}-opencast-${{ matrix.target.opencast }}
+          path: |
+            apps/shell/target/*.jar
+            backend/*/target/*.jar
+            assemblies/management-ui-feature/target/feature/feature.xml
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Configure Maven credentials
+        if: env.DEPLOY == 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          server-id: amc-snapshots
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+
+      - name: Publish the snapshot to the AMC Maven repository
+        # Same split as the release: no dependency or build script runs next to
+        # the credentials (tests and the pnpm/frontend executions are skipped, the
+        # build output above is reused). Snapshots are not signed.
+        if: env.DEPLOY == 'true'
+        env:
+          MAVEN_USERNAME: ${{ secrets.MVN_DEPLOY_USER }}
+          MAVEN_PASSWORD: ${{ secrets.MVN_DEPLOY_PASSWORD }}
+        run: >
+          ./mvnw --batch-mode --no-transfer-progress
+          -DdeployAtEnd=true -DskipTests
+          -Dskip.installnodepnpm=true -Dskip.pnpm=true -Dexec.skip=true
+          deploy

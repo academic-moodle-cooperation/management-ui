@@ -13,8 +13,8 @@ name: Deploy docs
 #                        .github/workflows/test.yml skips them via
 #                        paths-ignore.
 # - push to develop    — deploys the site on every merge to develop. (There is
-#                        no `main` branch in this repo; long-lived branches are
-#                        `develop` and the `r/NN.x` release lines.) While
+#                        no `main` branch in this repo; `develop` is the one
+#                        long-lived branch.) While
 #                        Actions billing is unresolved this trigger is inert;
 #                        it starts working on its own once billing is restored.
 #
@@ -84,12 +84,8 @@ jobs:
       # names as API. Needs the base branch present to diff against, hence the
       # fetch; on a push to develop there is no PR base, so it is skipped.
       #
-      # Feature PRs against develop only. A PR into a release line is either a
-      # sync (its content was checked PR by PR on develop; diffing the whole
-      # line delta at once trips the heuristic on prose words such as `core`
-      # or `admin` — every sync so far went red here and was merged over it)
-      # or a line-first fix, which is forward-merged into develop, where this
-      # check runs on it.
+      # PRs against develop only. A collection branch (`next/**`) is checked on
+      # its closing PR into develop, which carries the whole change.
       - name: Fetch base branch
         if: github.event_name == 'pull_request' && github.base_ref == 'develop'
         run: git fetch --no-tags origin "${{ github.base_ref }}"

@@ -2,13 +2,12 @@
 
 <!-- One or two sentences. Link the issue. -->
 
-## Release lines
+## Opencast targets
 
-<!-- Pick one — see docs/contribute/release.md → Branching model. -->
+<!-- Pick one — every release ships to all targets in opencast-targets.json (docs/contribute/release.md → Opencast targets). -->
 
-- [ ] Opencast-agnostic: the next `develop → r/NN.x` sync carries it to every supported line.
-- [ ] Needs Opencast NN or newer: labelled `ocNN-only` (release.md → *Features that need a newer Opencast major*).
-- [ ] Bugfix landed on a release line: forward-merge chain (release.md → *Bugfixes across multiple release lines*).
+- [ ] Works on every Opencast target.
+- [ ] Needs a newer Opencast major: gated at run time (release.md → *Features that need a newer Opencast major*).
 
 ## Pre-flight
 

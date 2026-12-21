@@ -81,9 +81,9 @@ body:
     attributes:
       label: Oldest affected Opencast major (if you know)
       description: |
-        The oldest Opencast major that needs this. It determines which release
-        line (`r/NN.x`) the feature lands on. Best guess is fine — leave blank
-        if unsure; most new features simply target the next major (`develop`).
+        The oldest Opencast major that needs this. Every feature lands on
+        `develop`; one that needs a newer major is gated at run time. Best guess
+        is fine — leave blank if unsure.
       options:
         - "19 — needed on all supported majors"
         - "20 — OC 20 and newer only"
