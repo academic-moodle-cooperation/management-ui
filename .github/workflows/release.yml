@@ -114,13 +114,15 @@ jobs:
               echo "${TAG} (Opencast ${OC}+): released."
               continue
             fi
+            MISSING=""
             for A in ${OPENCAST_ARTIFACTS}; do
               S="$(status "${REPO}/org/opencastproject/${A}/${OC}/${A}-${OC}.pom")"
-              if [ "${S}" != "200" ]; then
-                echo "::error::org.opencastproject:${A}:${OC} is not in ${REPO} (HTTP ${S}). Upload Opencast ${OC} there, or change the target in opencast-targets.json, before releasing ${V}."
-                FAIL=1
-              fi
+              [ "${S}" = "200" ] || MISSING="${MISSING} ${A} (HTTP ${S})"
             done
+            if [ -n "${MISSING}" ]; then
+              echo "::error::Opencast ${OC} is not (fully) in ${REPO}, missing:${MISSING}. Upload Opencast ${OC} there, or change the target in opencast-targets.json, before releasing ${V}."
+              FAIL=1
+            fi
             # Our own artifacts of this version: deployAtEnd uploads the root pom
             # first and the feature last, so both present = complete, both missing =
             # not published, only the root = an upload that broke off.
