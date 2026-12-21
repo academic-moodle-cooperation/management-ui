@@ -21,7 +21,7 @@ name: Release
 #          pushes the per-package tags. Runs after a successful plan only.
 #   jars   One job per Opencast target, after a successful npm publish: makes the
 #          release commit (poms stamped for that target, reachable only through
-#          its tag), builds and tests it with no secrets in the job, signs and
+#          its tag), builds it with no secrets in the job, signs and
 #          deploys the JARs to the AMC Maven repository, then tags the commit
 #          v<MAJOR>.<MINOR>.<PATCH> and creates the GitHub Release. A tag means
 #          "published"; the targets do not wait for each other.
@@ -279,9 +279,9 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and test the JARs (no secrets in the environment)
+      - name: Build the JARs (no secrets in the environment)
         # Everything that runs third-party code (pnpm install, the frontend build,
-        # the unit tests) happens here, BEFORE the deploy credentials and the
+        # the Maven plugins) happens here, BEFORE the deploy credentials and the
         # signing key exist in the job. The shell pom hands the stamped project
         # version to the frontend build (VITE_APP_VERSION), so the shell carries
         # this target's version and Opencast major (__OPENCAST_MAJOR__).

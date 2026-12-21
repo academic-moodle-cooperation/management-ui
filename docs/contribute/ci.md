@@ -46,7 +46,7 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 
 ### `JARs` ([`.github/workflows/jars.yml`](../../.github/workflows/jars.yml))
 
-Builds and tests the Maven artifacts with `./mvnw verify`, once per Opencast target in [`opencast-targets.json`](../../opencast-targets.json) — each against the oldest supported minor of its major, the way the release builds it. A change that does not compile against an older target fails here instead of in the release. The JARs are attached to the run for 14 days. A first job checks that the poms are in development state (`pnpm poms:check`). On a push to `develop` the same builds are deployed as snapshots to the AMC Maven repository. Docs-only changes skip it. See [`release.md` → Opencast targets and the product version](./release.md#opencast-targets-and-the-product-version).
+Builds the Maven artifacts with `./mvnw verify` (the frontend build, the bundles, checkstyle; the frontend tests are `Test`'s job), once per Opencast target in [`opencast-targets.json`](../../opencast-targets.json) — each against the oldest supported minor of its major, the way the release builds it. A change that does not compile against an older target fails here instead of in the release. The JARs are attached to the run for 14 days. A first job checks that the poms are in development state (`pnpm poms:check`). On a push to `develop` the same builds are deployed as snapshots to the AMC Maven repository. Docs-only changes skip it. See [`release.md` → Opencast targets and the product version](./release.md#opencast-targets-and-the-product-version).
 
 ## Reproducing failures
 

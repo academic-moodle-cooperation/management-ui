@@ -4,7 +4,7 @@ name: JARs
 # feature) for every Opencast target in opencast-targets.json
 # (docs/contribute/release.md -> "Opencast targets").
 #
-#   pull_request   The compile + test gate for every target: a change that does
+#   pull_request   The compile gate for every target: a change that does
 #                  not build against the OLDEST supported minor of a major fails
 #                  here, not in the release. The JARs are attached to the run as
 #                  downloadable artifacts (14 days).
@@ -90,7 +90,7 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and test (no secrets in the environment)
+      - name: Build (no secrets in the environment)
         # The shell pom hands the stamped project version to the frontend build,
         # so the shell carries this target's version and Opencast major.
         run: ./mvnw --batch-mode --no-transfer-progress verify

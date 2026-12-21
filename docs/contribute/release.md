@@ -189,7 +189,7 @@ The single home for the product-version model (PR/issue templates link here):
 ### The everyday loop
 
 1. Branch a feature off `develop`; open a PR back into `develop` **with a changeset** (CI enforces it).
-2. CI builds and tests the JARs for every Opencast target on that PR ([`jars.yml`](../../.github/workflows/jars.yml)), so a change that does not compile against the oldest supported minor of a major fails before it is merged. The JARs are attached to the run for 14 days.
+2. CI builds the JARs for every Opencast target on that PR ([`jars.yml`](../../.github/workflows/jars.yml)), so a change that does not compile against the oldest supported minor of a major fails before it is merged. The JARs are attached to the run for 14 days.
 3. Merged changes accumulate on `develop`. Every push to `develop` publishes snapshot JARs (`<MAJOR>.<MINOR>.<next patch>-SNAPSHOT`, one per target) to the AMC snapshots repository and updates the Version Packages PR.
 4. To release, **merge the Version Packages PR**. The release workflow publishes the bumped packages to npm, then the JARs for every target, and tags and releases each target as `vNN.x.y` — see [Cutting a release](#cutting-a-release).
 
@@ -248,7 +248,7 @@ The automation lives in [`.github/workflows/release.yml`](../../.github/workflow
    - **npm** — `pnpm changeset:publish` publishes every bumped package and pushes the per-package git tags.
    - **JARs, one job per target**, only after npm succeeded, independent of each other:
      - **Release commit.** `update-maven-versions.mjs --release <target>` stamps the poms (project version `<MAJOR>.<MINOR>.<PATCH>`, Opencast parent and `<opencast.version>` at the target, no `-SNAPSHOT`) and the job commits `chore(release): <version> for Opencast <target>+` on top of the release source. This commit is never pushed to a branch — its tag is its only ref — so what is tagged is exactly what is published.
-     - **Build and test without secrets.** `./mvnw verify` runs `pnpm install`, the frontend build (stamped with this target's version) and the unit tests — all third-party code runs here, before any credential exists in the job.
+     - **Build without secrets.** `./mvnw verify` runs `pnpm install`, the frontend build (stamped with this target's version) and the bundle build — all third-party code runs here, before any credential exists in the job.
      - **Sign and deploy.** Only now does a second `setup-java` run write the Maven credentials and import the GPG key, and `./mvnw -Prelease -DdeployAtEnd=true -DskipTests deploy` signs and uploads to `https://mvn.academic-moodle-cooperation.org/releases`. The pnpm/frontend executions are skipped (`-Dskip.installnodepnpm -Dskip.pnpm -Dexec.skip`), reusing the build output, so no dependency script runs next to the secrets. `deployAtEnd` uploads nothing until every module has built and been signed.
      - **Tag + GitHub Release** `vNN.x.y` on the release commit, after the deploy: a tag means "published". The notes start at the previous tag of the same major (the tags are not on a branch, so GitHub cannot find it through the history), name the Opencast range the JARs require and the plugin runtime API version. Only the newest major is marked as the repository's latest release.
 
