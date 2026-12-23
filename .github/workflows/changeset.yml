@@ -12,7 +12,9 @@ jobs:
     # carry version bumps whose changesets the release already consumed, so
     # "packages changed, no changeset" is the expected shape there, not a
     # mistake. The merge-tree probe before merging such a PR is the review.
-    if: ${{ !startsWith(github.head_ref, 'r/') }}
+    # The pull request of opencast-minor.yml (chore/opencast-<M.m>) changes only
+    # VERSION, the poms and the changelog, and deliberately has no changeset.
+    if: ${{ !startsWith(github.head_ref, 'r/') && !startsWith(github.head_ref, 'chore/opencast-') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,3 +37,8 @@ jobs:
 
       - name: Verify changeset present (or no versioned-package changes)
         run: pnpm changeset status --since=origin/${{ github.base_ref }}
+
+      # The shell is an app on the Changesets ignore list, so `changeset status`
+      # does not see it; the backend is covered above (@oc-mui/product).
+      - name: Shell changes carry a changeset
+        run: node scripts/release/check-product-changeset.mjs "origin/${{ github.base_ref }}"

@@ -11,8 +11,10 @@ name: Forward-merge reminder
 #
 # When there is nothing to carry (the target already contains every commit),
 # no PR is opened. Forward merges can be batched: the PR simply accumulates
-# until someone merges it — but it MUST be merged before the target's or this
-# line's Version PR (the Version PR guard enforces the dangerous half).
+# until someone merges it. Order: before any line's Version PR is merged. Once
+# this line is released, the target line's Version PR goes first - merged
+# before it, this PR deletes the target's pending changesets (release.yml's
+# changeset guards then fail the push).
 
 on:
   push:
@@ -72,4 +74,4 @@ jobs:
             --head "${BRANCH}" \
             --base "${TARGET}" \
             --title "chore(release): forward-merge ${BRANCH} into ${TARGET}" \
-            --body "$(printf 'Automated forward-merge PR: carries %s commit(s) from `%s` up to `%s` (oldest line upward, issue #236).\n\n**Merge with a merge commit — never squash.** Conflicts, if any, only touch version metadata (pom.xml, VERSION, package.json, CHANGELOG.md); resolve them toward `%s`.\n\nThis PR must be merged before either line'\''s Version PR — the Version PR guard blocks the dangerous half of that rule automatically.' "${AHEAD}" "${BRANCH}" "${TARGET}" "${TARGET}")"
+            --body "$(printf 'Automated forward-merge PR: carries %s commit(s) from `%s` up to `%s` (oldest line upward, issue #236).\n\n**Merge with a merge commit — never squash.** Conflicts, if any, only touch version metadata (pom.xml, VERSION, package.json, CHANGELOG.md); resolve them toward `%s`, then run `pnpm line:derive`. A merge without conflicts can still take the source line'\''s `VERSION`: check that it is unchanged.\n\n**Order (release lines):** merge this before any line'\''s Version PR. If `%s` was released already and `%s` has an open Version PR, merge that Version PR first — otherwise this merge deletes its pending changesets and their changes ship there without a release (the release workflow then fails the push). Into `develop` there is no such order.' "${AHEAD}" "${BRANCH}" "${TARGET}" "${TARGET}" "${BRANCH}" "${TARGET}")"

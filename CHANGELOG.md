@@ -1,14 +1,22 @@
 # Changelog
 
-All notable changes to the `@oc-mui/*` packages are recorded here. The packages are
-versioned and released together, so this is their shared history. The project follows
-[Semantic Versioning](https://semver.org/) and the
-[Keep a Changelog](https://keepachangelog.com/) format; from 1.0.0 on, every change
-ships with its own changeset.
+Where each kind of change is recorded:
 
-<!-- On release day, change "unreleased" below to the publish date (YYYY-MM-DD). -->
+- **The product** — the JARs an Opencast installation deploys — has one changelog per
+  Opencast major: [`CHANGELOG-19.md`](CHANGELOG-19.md), [`CHANGELOG-20.md`](CHANGELOG-20.md).
+  Each release section names the Opencast version it is built for and the plugin API
+  version, lists what the release contains, and calls out anything that breaks plugins.
+  The same text is the body of the product's
+  [GitHub Release](https://github.com/academic-moodle-cooperation/management-ui/releases).
+- **The `@oc-mui/*` npm packages** each keep a `CHANGELOG.md` next to their sources
+  (`packages/<name>/CHANGELOG.md`, `plugins/<name>/CHANGELOG.md`), written by Changesets.
 
-## 1.0.0 — unreleased
+How the two are produced: [Releases & versioning](docs/contribute/release.md).
+
+The section below is the baseline the SDK started from; it is kept for reference and is
+no longer extended.
+
+## SDK 1.0.0 — the baseline
 
 First public release. `@oc-mui` is the plugin SDK for the **Opencast Management UI**,
 a modular, plugin-first admin interface for [Opencast](https://opencast.org/).

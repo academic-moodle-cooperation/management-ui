@@ -1,0 +1,107 @@
+name: Opencast minor
+
+# Every release line is built for the newest Opencast minor of its major
+# (docs/contribute/release.md -> "Release lines and the product version"). When
+# the AMC Maven repository carries a newer one, this workflow opens a pull
+# request against the line that moves VERSION to <major>.<minor>.0. It never
+# merges: moving a line to a newer Opencast minor means that its next release no
+# longer starts on the older minor, so a maintainer decides when.
+#
+# Scheduled workflows run from the default branch (develop); each line is
+# checked out and handled with its own copy of the scripts.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lines:
+    name: Find the release lines
+    runs-on: ubuntu-latest
+    if: github.repository == 'academic-moodle-cooperation/management-ui'
+    outputs:
+      lines: ${{ steps.lines.outputs.lines }}
+    steps:
+      - name: List r/NN.x branches
+        id: lines
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LINES="$(gh api "repos/${GITHUB_REPOSITORY}/branches" --paginate --jq '.[].name' \
+            | grep -E '^r/[0-9]+\.x$' | jq -R . | jq -sc .)"
+          echo "lines=${LINES}" >> "$GITHUB_OUTPUT"
+          echo "Release lines: ${LINES}"
+
+  bump:
+    name: ${{ matrix.line }}
+    needs: lines
+    if: needs.lines.outputs.lines != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        line: ${{ fromJSON(needs.lines.outputs.lines) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.line }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Look for a newer Opencast minor
+        id: bump
+        run: |
+          if [ ! -f scripts/release/opencast-minor.mjs ]; then
+            echo "This line does not carry the release tooling yet - nothing to do."
+            exit 0
+          fi
+          node scripts/release/opencast-minor.mjs
+
+      - name: Open the pull request
+        if: steps.bump.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LINE: ${{ matrix.line }}
+          NEW_VERSION: ${{ steps.bump.outputs.version }}
+          OPENCAST: ${{ steps.bump.outputs.opencast }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/opencast-${OPENCAST}"
+          if [ -n "$(gh pr list --base "${LINE}" --head "${BRANCH}" --state open --json number --jq '.[].number')" ]; then
+            echo "A pull request for Opencast ${OPENCAST} is already open."
+            exit 0
+          fi
+          # Closed without merging means "not now": the schedule does not ask
+          # again. A manual run of this workflow opens a fresh one.
+          if [ "${EVENT}" = "schedule" ] && [ -n "$(gh pr list --base "${LINE}" --head "${BRANCH}" --state closed --json number,mergedAt --jq '.[] | select(.mergedAt == null) | .number')" ]; then
+            echo "A pull request for Opencast ${OPENCAST} was closed without merging - run this workflow by hand to open a new one."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -c "${BRANCH}"
+          git add -A
+          git commit -q -m "build(release): build ${LINE} for Opencast ${OPENCAST}"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+          gh pr create --base "${LINE}" --head "${BRANCH}" \
+            --title "build(release): build ${LINE} for Opencast ${OPENCAST}" \
+            --body "Opencast ${OPENCAST} is in the AMC Maven repository. This moves \`VERSION\` to \`${NEW_VERSION}\`, so the next release of \`${LINE}\` is built against it.
+
+          **Merging is a decision:** from \`${NEW_VERSION}\` on, the bundles require Opencast ${OPENCAST} or newer. Installations on an older minor have to upgrade Opencast before they can take a release.
+
+          **Merging releases:** with no changeset waiting on \`${LINE}\`, the merge publishes \`${NEW_VERSION}\` straight away (the changelog section is part of this pull request). If changesets are waiting, the Version Packages PR comes first and keeps the version.
+
+          Pull requests opened by a workflow do not start CI. Close and reopen this one to run the checks.
+
+          See docs/contribute/release.md → *A newer Opencast minor*."

@@ -14,12 +14,26 @@ name: Release
 #      per-package tags, and create the product tag `v$(cat VERSION)` + a
 #      GitHub Release.
 #
+# Product release (docs/contribute/release.md -> "Cutting a release"): VERSION
+# is <Opencast major>.<Opencast minor>.<own counter>, and the branch always
+# carries development poms (`-SNAPSHOT`). On the release leg the job first
+# plans the release with no secrets (what is tagged, what is in the Maven
+# repository, is the Opencast version there) and fails before anything is
+# published if it cannot complete. After npm it makes a RELEASE COMMIT on top of
+# the branch tip (VERSION, Opencast parent MAJOR.MINOR, no -SNAPSHOT), deploys
+# the signed JARs from it to the AMC Maven repository (secrets MVN_DEPLOY_USER,
+# MVN_DEPLOY_PASSWORD, MAVEN_GPG_PRIVATE_KEY, MAVEN_GPG_PASSPHRASE), verifies the
+# upload, tags the commit - it lives only under that tag, never on a branch -
+# and creates the GitHub Release from the product changelog. Nothing is pushed
+# to the branch afterwards: the Version PR already moved the poms to the next
+# development version.
+#
 # Two JAR streams, ONE npm stream (issue #236): only the NEWEST r/NN.x line
 # publishes the @oc-mui/* packages. The TypeScript is identical across lines
 # (they differ only in build metadata), so letting every line publish would
 # race the same package versions onto npm. Older lines still get their
-# Version PR, per-package git tags (`changeset git-tag`), the product tag and a
-# GitHub Release — they ship as JARs, not through npm. The "which line am I"
+# Version PR, the product tag and a GitHub Release — they ship as JARs, not
+# through npm, and create no per-package git tags (a tag name exists only once). The "which line am I"
 # check is computed below from the live list of r/* branches.
 #
 # Required before this can actually publish:
@@ -58,6 +72,10 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+  # Keep every waiting run. By default a newer push replaces the run that is
+  # waiting behind a running release, and the push that merged a Version PR
+  # must not be dropped that way.
+  queue: max
 
 jobs:
   release:
@@ -106,28 +124,41 @@ jobs:
         # newest=false -> JAR-only line: version + git tags + release, NO npm
         # Also records whether changesets are pending at the start of the run:
         # "none pending" means this run is the post-Version-PR release leg.
+        # Fails for a branch that is not r/<major>.x (a trial branch under r/
+        # must not release as "the newest line") and when VERSION belongs to
+        # another major (a forward merge that took the other line's VERSION, or
+        # a new line cut from develop): scripts/release/lib.mjs (lineRole).
         run: |
-          BRANCH="${GITHUB_REF_NAME}"
-          THIS_MAJOR="$(echo "${BRANCH}" | sed -n 's|^r/\([0-9]\{1,\}\)\.x$|\1|p')"
-          if [ -z "${THIS_MAJOR}" ]; then
-            echo "Not an r/NN.x branch (${BRANCH}) — treating as newest." >&2
-            echo "newest=true" >> "$GITHUB_OUTPUT"
-          else
-            NEWEST_MAJOR="$(git ls-remote --heads origin 'r/*' \
-              | sed -n 's|.*refs/heads/r/\([0-9]\{1,\}\)\.x$|\1|p' \
-              | sort -n | tail -1)"
-            if [ "${THIS_MAJOR}" -ge "${NEWEST_MAJOR:-0}" ]; then
-              echo "newest=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "newest=false" >> "$GITHUB_OUTPUT"
-            fi
-            echo "This line: r/${THIS_MAJOR}.x — newest existing: r/${NEWEST_MAJOR}.x"
-          fi
-          if ls .changeset/*.md 2>/dev/null | grep -qv README; then
-            echo "pending=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "pending=false" >> "$GITHUB_OUTPUT"
-          fi
+          node scripts/release/line.mjs "${GITHUB_REF_NAME}"
+          # Only changesets that release something count: an empty one (no
+          # package in its front matter) opens no Version PR, so it must not
+          # hold the release leg back either. It is consumed by the next Version PR.
+          PENDING="$(node scripts/release/product-release.mjs pending)"
+          echo "pending=${PENDING}" >> "$GITHUB_OUTPUT"
+
+      - name: Changeset guards
+        # Three checks on this line's own history since its last release
+        # (scripts/release/changeset-guard.mjs, tested against whole release
+        # cycles by `pnpm test:release`). They run on every push, before anything
+        # is built or published, and keep failing until the cause is repaired -
+        # an unrelated later push does not wave a failed run through.
+        #   - lost: a merge brought another line's Version commit along and
+        #     deleted changesets that were still pending here (the forward merge
+        #     of a released older line before this line's Version PR).
+        #   - never reached (older lines, release leg): a changeset this line's
+        #     Version PR consumed is missing on a newer line; releasing would
+        #     carry its deletion upward, and the newer line would ship the change
+        #     without a bump or changelog entry. version-pr-guard.yml checks the
+        #     same on the Version PR, but PRs opened with the workflow token get
+        #     no workflow runs, so this is the enforced copy.
+        #   - bumped (newest line): a published package changed its version
+        #     without this line's changelog changing - npm would publish it with
+        #     no product release.
+        env:
+          MAJOR: ${{ steps.line.outputs.major }}
+          NEWEST: ${{ steps.line.outputs.newest }}
+          PENDING: ${{ steps.line.outputs.pending }}
+        run: node scripts/release/changeset-guard.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -144,58 +175,33 @@ jobs:
           test -f packages/vite-config/dist/plugin.config.js || (echo "vite-config dist files missing" && exit 1)
           pnpm turbo run build build:types
 
-      - name: Forward-merge gate (older lines only)
-        # The one silent trap of the multi-line flow: releasing an OLDER line
-        # before its changesets reached the newer lines. The Version PR deletes
-        # the .changeset files it consumes; forward-merging that deletion later
-        # makes the newer lines ship the change WITHOUT a bump or changelog
-        # entry. version-pr-guard.yml checks this on the Version PR, but PRs
-        # opened with the workflow token get no workflow runs, so this is the
-        # enforced copy: it runs on the push that merged the Version PR and
-        # aborts BEFORE anything is tagged or published.
-        if: steps.line.outputs.newest == 'false' && steps.line.outputs.pending == 'false'
-        run: |
-          BRANCH="${GITHUB_REF_NAME}"
-          THIS_MAJOR="$(echo "${BRANCH}" | sed -n 's|^r/\([0-9]\{1,\}\)\.x$|\1|p')"
-          # Changesets consumed by the commit just pushed (the Version PR merge):
-          # the .changeset/*.md files it deleted relative to its first parent.
-          CONSUMED="$(git diff --name-only --diff-filter=D HEAD~1 HEAD -- '.changeset/*.md' | grep -v README || true)"
-          if [ -z "${CONSUMED}" ]; then
-            echo "This push consumed no changesets — nothing to gate."
-            exit 0
-          fi
-          NEWER_LINES="$(git ls-remote --heads origin 'r/*' \
-            | sed -n 's|.*refs/heads/\(r/[0-9]\{1,\}\.x\)$|\1|p' \
-            | awk -F'[/.]' -v m="${THIS_MAJOR}" '$2 > m {print $0}')"
-          MISSING=0
-          for line in ${NEWER_LINES}; do
-            git fetch origin "${line}" --quiet
-            for f in ${CONSUMED}; do
-              # Line-only changesets never travel upward by design: an EMPTY
-              # changeset (no package in its front matter, e.g. the placeholder
-              # a post-release sync needs) and one whose text carries the
-              # `line-only` marker (a line's own schema pin, say).
-              CONTENT="$(git show "HEAD~1:${f}")"
-              DECLARED="$(printf '%s\n' "${CONTENT}" | awk '/^---$/{c++; next} c==1' | grep -c ':' || true)"
-              if [ "${DECLARED}" = "0" ] || printf '%s\n' "${CONTENT}" | grep -qi 'line-only'; then
-                echo "${f}: line-only changeset — not expected on ${line}."
-                continue
-              fi
-              # Present on the newer line, or already consumed there (it was in
-              # that line's history at some point) — both mean it got there.
-              if git cat-file -e "origin/${line}:${f}" 2>/dev/null \
-                 || [ -n "$(git log -1 --format=%h "origin/${line}" -- "${f}")" ]; then
-                continue
-              fi
-              echo "::error::${f} never reached ${line}. Releasing r/${THIS_MAJOR}.x now would carry its deletion upward and ship the change there without a version bump."
-              MISSING=1
-            done
-          done
-          if [ "${MISSING}" -ne 0 ]; then
-            echo "Forward-merge r/${THIS_MAJOR}.x upward first (oldest line to newest), then re-run."
-            exit 1
-          fi
-          echo "Every consumed changeset reached the newer line(s) — safe to release."
+      - name: Pre-flight for the product release
+        # Decides what this push has to do for VERSION, and checks that it can be
+        # done, BEFORE anything is published - npm included. The logic is
+        # scripts/release/lib.mjs (planRelease), unit-tested by `pnpm test:release`.
+        #   - v<VERSION> tagged and released          -> nothing (a forward merge, a re-run)
+        #   - tagged, but no GitHub Release           -> only the GitHub Release
+        #   - our JARs complete in the AMC repository -> only the tag and the GitHub Release
+        #                                                (only on the commit they were built
+        #                                                from, recorded in the published pom)
+        #   - none of them there                      -> build, sign, deploy, tag, release;
+        #                                                needs Opencast MAJOR.MINOR of VERSION
+        #                                                in the AMC repository
+        #   - some of them there (every pom, JAR and signature is probed), an
+        #     unreadable repository, or a missing Opencast version -> the run fails here.
+        if: steps.line.outputs.pending == 'false'
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release/plan.mjs
+
+      - name: Set empty changesets aside for this run
+        # With only empty changesets left the action neither opens a Version PR
+        # nor runs the publish script, and the JARs would go out without their
+        # npm packages. Removed in the runner only; the next Version PR consumes
+        # the files on the branch.
+        if: steps.line.outputs.pending == 'false'
+        run: node scripts/release/product-release.mjs drop-empty
 
       - name: Create Version PR or publish
         id: changesets
@@ -225,39 +231,131 @@ jobs:
           # via the OIDC `id-token` granted above - no NPM_TOKEN.
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Product tag + GitHub Release
-        # Creates the ops-facing product tag (v<VERSION file>, e.g. v19.0.0)
-        # plus a GitHub Release with generated notes. Deployments (sources.yml
-        # etc.) pin this tag. Runs on the release leg of BOTH kinds of line:
-        # the newest line reports `published` from the npm publish; an older
-        # (JAR-only) line never publishes npm, so its release leg is detected
-        # as "no changesets were pending when this run started". Idempotent:
-        # skips if the tag already exists (e.g. a re-run).
-        # Runs whenever the line has no pending changesets, i.e. after a Version
-        # PR merged — not only when this very run published to npm. A re-run
-        # after a failed publish step would otherwise never create the product
-        # tag (the step itself skips when the tag already exists, so it is
-        # safe to run on every push).
-        if: steps.line.outputs.pending == 'false'
+      - name: Create the release commit (stays off the branch)
+        # The branch keeps its development poms. The release commit is a child of
+        # the branch tip made in this job only: poms in release state (project
+        # version = VERSION, Opencast parent + opencast.version = MAJOR.MINOR, no
+        # `-SNAPSHOT`). It is built, published and TAGGED, but never pushed to a
+        # branch - the tag is its only ref.
+        if: steps.plan.outputs.tag == 'true'
+        env:
+          PIN: ${{ steps.plan.outputs.opencast }}
+        run: |
+          set -euo pipefail
+          VERSION="$(cat VERSION)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q --detach
+          node scripts/update-maven-versions.mjs --release --source "${GITHUB_SHA}"
+          if LEFT="$(git grep -n -e '-SNAPSHOT' -- 'pom.xml' '**/pom.xml' ':!**/templates/**')"; then
+            echo "::error::The release commit must not contain -SNAPSHOT, but found:"
+            echo "${LEFT}"
+            exit 1
+          fi
+          PARENT_PIN="$(sed -n '/<parent>/,/<\/parent>/p' pom.xml | grep -o '<version>[^<]*' | cut -c10-)"
+          if [ "${PARENT_PIN}" != "${PIN}" ]; then
+            echo "::error file=pom.xml::Opencast parent is '${PARENT_PIN}', expected '${PIN}' (MAJOR.MINOR of ${VERSION})."
+            exit 1
+          fi
+          git commit -q -a -m "chore(release): ${VERSION}"
+          echo "Release commit $(git rev-parse --short HEAD) on top of ${GITHUB_SHA::7} (not pushed to any branch)."
+
+      - name: Setup Java for Maven
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build the JARs (no secrets in the environment)
+        # Everything that runs third-party code (pnpm install, the frontend build,
+        # the Maven plugins) happens here, BEFORE the deploy credentials and the
+        # signing key are available. `./mvnw verify` runs no tests of its own: the
+        # frontend tests are test.yml's job, and there are no Java tests.
+        if: steps.plan.outputs.publish == 'true'
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Configure Maven credentials and import the signing key
+        # A second setup-java run, only now: it writes ~/.m2/settings.xml with a
+        # <server> for the releases repo (credentials are read from the env vars
+        # named here at deploy time) and imports the GPG key into the keyring.
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          server-id: amc-releases
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - name: Sign and publish to the AMC Maven repository
+        # The only step that sees the secrets. It does not rebuild the frontend:
+        # tests and the pnpm/frontend executions are skipped (the shell's `dist/`
+        # and the installed node from the build step above are reused), so no
+        # dependency or build script runs next to the credentials. `-Prelease`
+        # signs every artifact; `deployAtEnd` uploads nothing until ALL modules
+        # built and were signed. The root pom switches the Sonatype Central
+        # extension of the Opencast parent off, so this is a plain deploy to
+        # <distributionManagement>.
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          MAVEN_USERNAME: ${{ secrets.MVN_DEPLOY_USER }}
+          MAVEN_PASSWORD: ${{ secrets.MVN_DEPLOY_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: >
+          ./mvnw --batch-mode --no-transfer-progress
+          -Prelease -DdeployAtEnd=true -DskipTests
+          -Dskip.installnodepnpm=true -Dskip.pnpm=true -Dexec.skip=true
+          deploy
+
+      - name: Verify the upload
+        # A tag means "published": before tagging, every pom, JAR and signature
+        # must be readable in the repository.
+        if: steps.plan.outputs.publish == 'true'
+        run: node scripts/release/plan.mjs --verify
+
+      - name: Product tag
+        # Tags the RELEASE COMMIT (v<VERSION>, e.g. v20.9.1), which is not on any
+        # branch. Deployments pin this tag. Runs on both kinds of line (newest and
+        # JAR-only), after the deploy.
+        if: steps.plan.outputs.tag == 'true'
+        run: |
+          set -euo pipefail
+          PRODUCT_TAG="v$(cat VERSION)"
+          git tag "${PRODUCT_TAG}"
+          git push origin "refs/tags/${PRODUCT_TAG}"
+
+      - name: GitHub Release
+        # Separate from the tag, so that a run that failed between the two is
+        # completed by a re-run (the pre-flight then asks for the release only).
+        # The body is this version's section of CHANGELOG-<major>.md - what the
+        # release contains, breaking changes for plugins first - followed by
+        # GitHub's list of merged pull requests since the previous release of the
+        # same major (the tags are not on a branch, so the start is named).
+        # Only the newest line is marked as the repository's latest release.
+        if: steps.plan.outputs.github_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEWEST: ${{ steps.line.outputs.newest }}
         run: |
-          PRODUCT_TAG="v$(cat VERSION)"
-          if git rev-parse -q --verify "refs/tags/${PRODUCT_TAG}" >/dev/null || \
-             git ls-remote --exit-code --tags origin "${PRODUCT_TAG}" >/dev/null 2>&1; then
-            echo "Tag ${PRODUCT_TAG} already exists - skipping."
-            exit 0
-          fi
-          git tag "${PRODUCT_TAG}"
-          git push origin "${PRODUCT_TAG}"
-          # The product version's MAJOR names the targeted Opencast major (the
-          # JAR is major-bound via OSGi import ranges), but WHICH exact
-          # Opencast the bundles were compiled against is a per-build fact —
-          # stamp it into the release notes instead of the version number.
-          OPENCAST_VERSION="$(sed -n 's|.*<opencast.version>\(.*\)</opencast.version>.*|\1|p' pom.xml | head -1)"
-          PRODUCT_MAJOR="${PRODUCT_TAG#v}"; PRODUCT_MAJOR="${PRODUCT_MAJOR%%.*}"
+          set -euo pipefail
+          VERSION="$(cat VERSION)"
+          PRODUCT_TAG="v${VERSION}"
+          git fetch -q --force --tags origin
+          # The release before this one, and whether a later one exists (a re-run
+          # that only completes an older release must not become "latest").
+          TAGS="$(git tag -l "v${VERSION%%.*}.*" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+          PREVIOUS="$(printf '%s\n' "${TAGS}" | awk -v t="${PRODUCT_TAG}" 'seen {print; exit} $0 == t {seen = 1}')"
+          LATEST="${NEWEST}"
+          if [ "$(printf '%s\n' "${TAGS}" | head -1)" != "${PRODUCT_TAG}" ]; then LATEST=false; fi
+          node scripts/release/product-release.mjs notes "${VERSION}" > "${RUNNER_TEMP}/release-notes.md"
           gh release create "${PRODUCT_TAG}" \
-            --title "Management UI ${PRODUCT_TAG}" \
-            --notes "Built against Opencast \`${OPENCAST_VERSION:-unknown}\` (runs on any Opencast ${PRODUCT_MAJOR} minor — the backend bundles are bound to the major, not a specific minor)." \
+            --title "$(node scripts/release/product-release.mjs title "${VERSION}")" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
             --generate-notes \
+            ${PREVIOUS:+--notes-start-tag "${PREVIOUS}"} \
+            --latest="${LATEST}" \
             --verify-tag

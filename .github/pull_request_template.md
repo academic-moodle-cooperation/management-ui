@@ -12,6 +12,6 @@
 
 ## Pre-flight
 
-- [ ] Changeset committed for every versioned package touched; `pnpm api-check` run if a public `@oc-mui/*` surface changed.
+- [ ] Changeset committed for every versioned package touched — `@oc-mui/product` for the Java backend and the shell, with a note for admins and users; `pnpm api-check` run if a public `@oc-mui/*` surface changed.
 - [ ] Docs that name what this changes are updated in this PR (AGENTS.md → pre-flight item 8).
 - [ ] `pnpm verify` green locally.
