@@ -32,8 +32,8 @@ name: Release
 # publishes the @oc-mui/* packages. The TypeScript is identical across lines
 # (they differ only in build metadata), so letting every line publish would
 # race the same package versions onto npm. Older lines still get their
-# Version PR, per-package git tags (`changeset git-tag`), the product tag and a
-# GitHub Release — they ship as JARs, not through npm. The "which line am I"
+# Version PR, the product tag and a GitHub Release — they ship as JARs, not
+# through npm, and create no per-package git tags (a tag name exists only once). The "which line am I"
 # check is computed below from the live list of r/* branches.
 #
 # Required before this can actually publish:
@@ -124,27 +124,40 @@ jobs:
         # newest=false -> JAR-only line: version + git tags + release, NO npm
         # Also records whether changesets are pending at the start of the run:
         # "none pending" means this run is the post-Version-PR release leg.
+        # Fails for a branch that is not r/<major>.x (a trial branch under r/
+        # must not release as "the newest line") and when VERSION belongs to
+        # another major (a forward merge that took the other line's VERSION, or
+        # a new line cut from develop): scripts/release/lib.mjs (lineRole).
         run: |
-          BRANCH="${GITHUB_REF_NAME}"
-          THIS_MAJOR="$(echo "${BRANCH}" | sed -n 's|^r/\([0-9]\{1,\}\)\.x$|\1|p')"
-          if [ -z "${THIS_MAJOR}" ]; then
-            echo "Not an r/NN.x branch (${BRANCH}) — treating as newest." >&2
-            echo "newest=true" >> "$GITHUB_OUTPUT"
-          else
-            NEWEST_MAJOR="$(git ls-remote --heads origin 'r/*' \
-              | sed -n 's|.*refs/heads/r/\([0-9]\{1,\}\)\.x$|\1|p' \
-              | sort -n | tail -1)"
-            if [ "${THIS_MAJOR}" -ge "${NEWEST_MAJOR:-0}" ]; then
-              echo "newest=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "newest=false" >> "$GITHUB_OUTPUT"
-            fi
-            echo "This line: r/${THIS_MAJOR}.x — newest existing: r/${NEWEST_MAJOR}.x"
-          fi
+          node scripts/release/line.mjs "${GITHUB_REF_NAME}"
           # Only changesets that release something count: an empty one (no
           # package in its front matter) opens no Version PR, so it must not
           # hold the release leg back either. It is consumed by the next Version PR.
           echo "pending=$(node scripts/release/product-release.mjs pending)" >> "$GITHUB_OUTPUT"
+
+      - name: Pending changesets must not vanish unreleased
+        # A push that deletes changesets without writing this line's changelog
+        # is not this line's Version PR. The usual cause: the forward merge of an
+        # older line that was released first, merged before this line's own
+        # Version PR - it carries the deletions and the package bumps along, and
+        # the changes would ship here without a release or a changelog entry.
+        env:
+          BEFORE: ${{ github.event.before }}
+          MAJOR: ${{ steps.line.outputs.major }}
+        run: |
+          set -euo pipefail
+          BASE="${BEFORE:-}"
+          if [ -z "${BASE}" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then BASE="HEAD~1"; fi
+          GONE=""
+          for f in $(git diff --name-only --diff-filter=D "${BASE}" HEAD -- '.changeset/*.md' | grep -v README || true); do
+            # Empty changesets release nothing - they may go.
+            if git show "${BASE}:${f}" | awk '/^---$/{c++; next} c==1' | grep -q ':'; then GONE="${GONE} ${f}"; fi
+          done
+          if [ -n "${GONE}" ] && git diff --quiet "${BASE}" HEAD -- "CHANGELOG-${MAJOR}.md"; then
+            echo "::error::This push removed pending changesets without releasing them:${GONE}"
+            echo "Restore them on ${GITHUB_REF_NAME} (git checkout ${BASE} -- <file>) through a pull request, then merge this line's Version PR. See docs/contribute/release.md -> Bugfixes across multiple release lines."
+            exit 1
+          fi
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -174,11 +187,25 @@ jobs:
         run: |
           BRANCH="${GITHUB_REF_NAME}"
           THIS_MAJOR="$(echo "${BRANCH}" | sed -n 's|^r/\([0-9]\{1,\}\)\.x$|\1|p')"
-          # Changesets consumed by the commit just pushed (the Version PR merge):
-          # the .changeset/*.md files it deleted relative to its first parent.
-          CONSUMED="$(git diff --name-only --diff-filter=D HEAD~1 HEAD -- '.changeset/*.md' | grep -v README || true)"
+          # Changesets consumed since this line's last release: the .changeset/*.md
+          # files deleted since the commit its newest product tag was built from
+          # (the tag is a child of that commit). Not just "by the commit just
+          # pushed": a run that failed here would otherwise be waved through by
+          # the next, unrelated push.
+          BASE="HEAD~1"
+          LAST_TAG="$(git tag -l "v${THIS_MAJOR}.*" --sort=-v:refname | head -1)"
+          if [ -n "${LAST_TAG}" ] && git merge-base --is-ancestor "${LAST_TAG}^" HEAD; then
+            BASE="${LAST_TAG}^"
+          fi
+          # Every changeset file a commit in that range deleted (a changeset that
+          # was added AND consumed since the last release is in no two-point
+          # diff), minus those that are back on the branch.
+          CONSUMED=""
+          for f in $(git log --diff-filter=D --name-only --format= "${BASE}..HEAD" -- '.changeset/*.md' | grep -v README | sort -u || true); do
+            [ -e "${f}" ] || CONSUMED="${CONSUMED} ${f}"
+          done
           if [ -z "${CONSUMED}" ]; then
-            echo "This push consumed no changesets — nothing to gate."
+            echo "No changesets were consumed since ${BASE} — nothing to gate."
             exit 0
           fi
           NEWER_LINES="$(git ls-remote --heads origin 'r/*' \
@@ -192,7 +219,8 @@ jobs:
               # changeset (no package in its front matter, e.g. the placeholder
               # a post-release sync needs) and one whose text carries the
               # `line-only` marker (a line's own schema pin, say).
-              CONTENT="$(git show "HEAD~1:${f}")"
+              DELETED_BY="$(git log -1 --format=%H --diff-filter=D "${BASE}..HEAD" -- "${f}")"
+              CONTENT="$(git show "${DELETED_BY}^:${f}")"
               DECLARED="$(printf '%s\n' "${CONTENT}" | awk '/^---$/{c++; next} c==1' | grep -c ':' || true)"
               if [ "${DECLARED}" = "0" ] || printf '%s\n' "${CONTENT}" | grep -qi 'line-only'; then
                 echo "${f}: line-only changeset — not expected on ${line}."
@@ -209,7 +237,7 @@ jobs:
             done
           done
           if [ "${MISSING}" -ne 0 ]; then
-            echo "Forward-merge r/${THIS_MAJOR}.x upward first (oldest line to newest), then re-run."
+            echo "Add the named changeset file(s) to the newer line(s) through a pull request (a forward merge no longer carries them: they are deleted here), then re-run."
             exit 1
           fi
           echo "Every consumed changeset reached the newer line(s) — safe to release."
@@ -233,6 +261,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/release/plan.mjs
+
+      - name: Set empty changesets aside for this run
+        # With only empty changesets left the action neither opens a Version PR
+        # nor runs the publish script, and the JARs would go out without their
+        # npm packages. Removed in the runner only; the next Version PR consumes
+        # the files on the branch.
+        if: steps.line.outputs.pending == 'false'
+        run: node scripts/release/product-release.mjs drop-empty
 
       - name: Create Version PR or publish
         id: changesets

@@ -74,11 +74,18 @@ jobs:
           LINE: ${{ matrix.line }}
           NEW_VERSION: ${{ steps.bump.outputs.version }}
           OPENCAST: ${{ steps.bump.outputs.opencast }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           BRANCH="chore/opencast-${OPENCAST}"
           if [ -n "$(gh pr list --base "${LINE}" --head "${BRANCH}" --state open --json number --jq '.[].number')" ]; then
             echo "A pull request for Opencast ${OPENCAST} is already open."
+            exit 0
+          fi
+          # Closed without merging means "not now": the schedule does not ask
+          # again. A manual run of this workflow opens a fresh one.
+          if [ "${EVENT}" = "schedule" ] && [ -n "$(gh pr list --base "${LINE}" --head "${BRANCH}" --state closed --json number,mergedAt --jq '.[] | select(.mergedAt == null) | .number')" ]; then
+            echo "A pull request for Opencast ${OPENCAST} was closed without merging - run this workflow by hand to open a new one."
             exit 0
           fi
           git config user.name "github-actions[bot]"

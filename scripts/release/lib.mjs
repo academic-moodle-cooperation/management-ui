@@ -43,6 +43,53 @@ export function nextProductVersion(current, { tagExists, hasChanges, recorded = 
   return { version: bumped, release: true };
 }
 
+/**
+ * Which line a release run is on. Only `r/<major>.x` branches release, and only
+ * with a VERSION of their own major: after a forward merge that took the other
+ * line's VERSION, a line would otherwise publish the other line's next version.
+ *
+ * @param branch    the branch of the run, e.g. "r/20.x"
+ * @param version   VERSION on that branch
+ * @param branches  every branch name on the remote
+ */
+export function lineRole(branch, version, branches) {
+  const own = /^r\/(\d+)\.x$/.exec(branch ?? "");
+  if (!own) {
+    return {
+      error: `"${branch}" is not a release line (r/<major>.x) — nothing is released from it.`,
+    };
+  }
+  const major = Number(own[1]);
+  const versionMajor = parseVersion(version).major;
+  if (versionMajor !== major) {
+    return {
+      error:
+        `VERSION is ${version}, but ${branch} releases ${major}.x. A forward merge or a new line took ` +
+        `another line's VERSION: set VERSION to this line's version, run \`pnpm line:derive\` and push.`,
+    };
+  }
+  const majors = branches
+    .map((b) => /^r\/(\d+)\.x$/.exec(b)?.[1])
+    .filter(Boolean)
+    .map(Number);
+  return { major, newest: major >= Math.max(major, ...majors) };
+}
+
+/** The highest `v<major>.<minor>.<patch>` tag above `version` in the same major, or null. */
+export function newerTag(tags, version) {
+  const current = parseVersion(version);
+  const key = (v) => v.minor * 1e6 + v.patch;
+  let best = null;
+  for (const tag of tags) {
+    const m = /^v(\d+\.\d+\.\d+)$/.exec(tag);
+    if (!m) continue;
+    const v = parseVersion(m[1]);
+    if (v.major !== current.major || key(v) <= key(current)) continue;
+    if (!best || key(v) > key(parseVersion(best.slice(1)))) best = tag;
+  }
+  return best;
+}
+
 /** True when a release section body lists changes (not only its header lines). */
 export const sectionListsChanges = (body) => /^### /m.test(body ?? "");
 
@@ -78,6 +125,8 @@ const majorOf = (v) => Number(String(v).split(".")[0]);
  * @param packages    [{ name, before, after, private }] version changes
  * @param previousOpencast  MAJOR.MINOR of the previous release of this line, if known
  * @param supersedes  a version that was prepared but never tagged; its changes ship with this one
+ * @param carried     the body of that version's section, repeated here so that this
+ *                    section (and the GitHub Release made from it) is complete
  */
 export function renderSection({
   version,
@@ -86,6 +135,7 @@ export function renderSection({
   packages,
   previousOpencast,
   supersedes,
+  carried,
 }) {
   const { major, minor } = parseVersion(version);
   const opencast = `${major}.${minor}`;
@@ -107,10 +157,11 @@ export function renderSection({
 
   if (supersedes) {
     lines.push(
-      `Also contains everything listed under ${supersedes}, which was never released.`,
+      `Also contains everything prepared as ${supersedes}, which was never released — listed at the end.`,
       "",
     );
   }
+  const carriedBreaks = /^#{3,} Breaking for plugins/m.test(carried ?? "");
 
   const changed = packages.filter((p) => p.name !== PRODUCT_PACKAGE && p.before !== p.after);
   const sdk = changed.filter((p) => !p.private);
@@ -118,6 +169,9 @@ export function renderSection({
 
   const breaking = sdk.filter((p) => majorOf(p.after) > majorOf(p.before));
   const apiBroke = majorOf(pluginApi.after) > majorOf(pluginApi.before);
+  if (breaking.length === 0 && !apiBroke && carriedBreaks) {
+    lines.push("### Breaking for plugins", "", `See *Prepared as ${supersedes}* below.`, "");
+  }
   if (breaking.length > 0 || apiBroke) {
     lines.push("### Breaking for plugins", "");
     lines.push(
@@ -159,7 +213,7 @@ export function renderSection({
   if (changed.length > 0) {
     lines.push("### Package versions", "");
     if (sdk.length > 0) {
-      lines.push("Published to npm:", "");
+      lines.push("npm packages:", "");
       for (const p of sdk) lines.push(`- \`${p.name}\` ${p.before} → ${p.after}`);
       lines.push("");
     }
@@ -170,9 +224,21 @@ export function renderSection({
     }
   }
 
+  if (supersedes && carried) {
+    // One level down, without the lines that only made sense in its own section.
+    const body = carried
+      .split(/\r?\n/)
+      .filter((l) => !/^\*\*Never released\.\*\*/.test(l) && !/^Built for Opencast /.test(l))
+      .join("\n")
+      .replace(/^(#{3,5}) /gm, "#$1 ")
+      .trim();
+    if (body) lines.push(`### Prepared as ${supersedes}`, "", body, "");
+  }
+
   if (
     told.length === 0 &&
     changed.length === 0 &&
+    !supersedes &&
     !(previousOpencast && previousOpencast !== opencast)
   ) {
     lines.push("No user-facing changes.", "");
@@ -234,7 +300,7 @@ export function extractSection(content, version) {
 
 export function releaseTitle(version, pluginApi, sectionBody) {
   const { major, minor } = parseVersion(version);
-  const breaking = /^### Breaking for plugins/m.test(sectionBody ?? "")
+  const breaking = /^#{3,} Breaking for plugins/m.test(sectionBody ?? "")
     ? " · breaking for plugins"
     : "";
   return `Management UI v${version} · Opencast ${major}.${minor} · Plugin API ${pluginApi}${breaking}`;
@@ -306,8 +372,17 @@ export function expectedArtifacts(modules, version, { signatures = true } = {}) 
  * @param opencast       [{ artifact, status }] HTTP status of the Opencast poms the build needs
  * @param source         { published, head }: the commit the published JARs were built
  *                       from (read from the published root pom) and the commit of this run
+ * @param newer          a tag of a later release of the same major, if one exists
  */
-export function planRelease({ version, tagExists, releaseExists, artifacts, opencast, source }) {
+export function planRelease({
+  version,
+  tagExists,
+  releaseExists,
+  artifacts,
+  opencast,
+  source,
+  newer,
+}) {
   const { major, minor } = parseVersion(version);
   const none = { publish: false, tag: false, githubRelease: false, errors: [] };
   if (tagExists && releaseExists) return { ...none, reason: `v${version} is released.` };
@@ -316,6 +391,19 @@ export function planRelease({ version, tagExists, releaseExists, artifacts, open
       ...none,
       githubRelease: true,
       reason: `v${version} is tagged but has no GitHub Release.`,
+    };
+  }
+
+  // A re-run of an old run, after a later version went out: releasing the old
+  // one now would publish what the changelog calls "never released", and move
+  // "latest" backwards.
+  if (newer) {
+    return {
+      ...none,
+      errors: [
+        `${version} was never released and ${newer} already is. This run is out of date — ` +
+          `release from the current tip of the line instead of re-running it.`,
+      ],
     };
   }
 

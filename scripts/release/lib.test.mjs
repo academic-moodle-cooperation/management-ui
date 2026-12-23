@@ -5,7 +5,9 @@ import {
   expectedArtifacts,
   extractSection,
   hasReleasingChangeset,
+  lineRole,
   markSuperseded,
+  newerTag,
   newestMinor,
   nextProductVersion,
   opencastArtifacts,
@@ -102,7 +104,7 @@ test("a release that breaks plugins says so first, although the version is a pat
   );
   assert.match(
     section,
-    /### Package versions\n\nPublished to npm:\n\n- `@oc-mui\/plugin-system` 1\.4\.0 → 2\.0\.0\n- `@oc-mui\/ui` 2\.1\.0 → 2\.2\.0/,
+    /### Package versions\n\nnpm packages:\n\n- `@oc-mui\/plugin-system` 1\.4\.0 → 2\.0\.0\n- `@oc-mui\/ui` 2\.1\.0 → 2\.2\.0/,
   );
   assert.match(
     section,
@@ -351,6 +353,7 @@ test("a changeset after a release that never completed gets its own version", ()
     },
   );
 
+  let log = upsertSection("", "20.9.1", section);
   const next = renderSection({
     version: "20.9.2",
     pluginApi: { before: "1.2.0", after: "1.2.0" },
@@ -359,10 +362,13 @@ test("a changeset after a release that never completed gets its own version", ()
     ],
     packages: [],
     supersedes: "20.9.1",
+    carried: extractSection(log, "20.9.1"),
   });
-  let log = upsertSection("", "20.9.1", section);
   log = upsertSection(markSuperseded(log, "20.9.1", "20.9.2"), "20.9.2", next);
-  assert.match(extractSection(log, "20.9.2"), /everything listed under 20\.9\.1/);
+  const body = extractSection(log, "20.9.2");
+  assert.match(body, /everything prepared as 20\.9\.1/);
+  // The new section is complete on its own: it is the GitHub Release body.
+  assert.match(body, /### Prepared as 20\.9\.1\n\n#### Product\n\n- First fix\./);
   assert.match(
     extractSection(log, "20.9.1"),
     /\*\*Never released\.\*\* These changes are part of 20\.9\.2/,
@@ -370,6 +376,80 @@ test("a changeset after a release that never completed gets its own version", ()
   assert.match(extractSection(log, "20.9.1"), /First fix\./);
   assert.ok(log.indexOf("## 20.9.2") < log.indexOf("## 20.9.1"));
   assert.equal(markSuperseded(log, "20.9.1", "20.9.2"), log);
+});
+
+test("a superseding release keeps the breaking-for-plugins marker of the prepared one", () => {
+  const prepared = renderSection({
+    version: "20.9.1",
+    pluginApi: { before: "1.2.0", after: "2.0.0" },
+    changesets: [{ releases: [{ name: "@oc-mui/ui", type: "major" }], summary: "Drop Foo." }],
+    packages: [{ name: "@oc-mui/ui", before: "2.2.0", after: "3.0.0", private: false }],
+  });
+  const log = upsertSection("", "20.9.1", prepared);
+  assert.match(
+    releaseTitle("20.9.1", "2.0.0", extractSection(log, "20.9.1")),
+    /breaking for plugins$/,
+  );
+  // At HEAD the API and the packages already carry the new majors, so the
+  // superseding release sees no break of its own.
+  const next = renderSection({
+    version: "20.9.2",
+    pluginApi: { before: "2.0.0", after: "2.0.0" },
+    changesets: [{ releases: [{ name: "@oc-mui/product", type: "patch" }], summary: "Small fix." }],
+    packages: [],
+    supersedes: "20.9.1",
+    carried: extractSection(log, "20.9.1"),
+  });
+  const body = extractSection(upsertSection(log, "20.9.2", next), "20.9.2");
+  assert.match(body, /### Breaking for plugins\n\nSee \*Prepared as 20\.9\.1\* below\./);
+  assert.match(body, /#### Breaking for plugins/);
+  assert.match(body, /Plugin API 1\.2\.0 → 2\.0\.0/);
+  assert.match(body, /Drop Foo\./);
+  assert.match(releaseTitle("20.9.2", "2.0.0", body), /breaking for plugins$/);
+  // The demoted headings stay inside the 20.9.2 section.
+  assert.equal(
+    extractSection(upsertSection(log, "20.9.2", next), "20.9.1"),
+    extractSection(log, "20.9.1"),
+  );
+});
+
+test("only r/<major>.x lines release, and only their own major", () => {
+  const branches = ["r/19.x", "r/20.x", "r/19-test", "develop"];
+  assert.deepEqual(lineRole("r/20.x", "20.9.1", branches), { major: 20, newest: true });
+  assert.deepEqual(lineRole("r/19.x", "19.10.0", branches), { major: 19, newest: false });
+  assert.deepEqual(lineRole("r/21.x", "21.0.0", branches), { major: 21, newest: true });
+  // A trial branch under r/ must not release as "the newest line".
+  assert.match(lineRole("r/19-test", "19.10.0", branches).error, /not a release line/);
+  assert.match(lineRole("develop", "20.9.1", branches).error, /not a release line/);
+  // A clean forward merge of r/19.x into r/20.x takes VERSION along.
+  assert.match(lineRole("r/20.x", "19.10.0", branches).error, /VERSION is 19\.10\.0, but r\/20\.x/);
+  // A new line cut from develop still carries the previous major.
+  assert.match(lineRole("r/21.x", "20.9.1", branches).error, /releases 21\.x/);
+});
+
+test("an out-of-date run does not release a version a later one superseded", () => {
+  const tags = [
+    "v20.5.0",
+    "v20.9.0",
+    "v20.9.2",
+    "v20.10.0",
+    "v19.10.7",
+    "v21.0.0",
+    "@oc-mui/ui@2.0.0",
+  ];
+  assert.equal(newerTag(tags, "20.9.1"), "v20.10.0");
+  assert.equal(newerTag(tags, "20.10.0"), null);
+  assert.equal(newerTag(tags, "19.10.7"), null);
+  const plan = planRelease({
+    version: "20.9.1",
+    tagExists: false,
+    releaseExists: false,
+    artifacts: all(404),
+    opencast: opencastOk,
+    newer: "v20.9.2",
+  });
+  assert.deepEqual([plan.publish, plan.tag, plan.githubRelease], [false, false, false]);
+  assert.match(plan.errors[0], /never released and v20\.9\.2 already is/);
 });
 
 test("the section an Opencast minor bump writes lists no changes, so the Version PR may rewrite it", () => {

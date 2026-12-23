@@ -18,10 +18,12 @@ import { fileURLToPath } from "node:url";
 import {
   PRODUCT_PACKAGE,
   changelogFile,
+  extractSection,
   opencastArtifacts,
   opencastBump,
   parseVersion,
   renderSection,
+  sectionListsChanges,
   upsertSection,
 } from "./lib.mjs";
 
@@ -36,6 +38,23 @@ const next = opencastBump(current, await metadata.text());
 if (!next) {
   console.log(
     `VERSION ${current}: no newer Opencast ${parseVersion(current).major} minor in ${repo}.`,
+  );
+  process.exit(0);
+}
+
+// A prepared version that never got its tag has changes recorded under its own
+// number; moving the line now would ship them unmentioned.
+const prepared = join(root, changelogFile(current));
+const preparedBody = existsSync(prepared)
+  ? extractSection(readFileSync(prepared, "utf8"), current)
+  : null;
+const tagged = execFileSync("git", ["ls-remote", "--tags", "origin", `refs/tags/v${current}`], {
+  cwd: root,
+  encoding: "utf8",
+}).trim();
+if (!tagged && sectionListsChanges(preparedBody)) {
+  console.log(
+    `VERSION ${current} is prepared but not released yet — release it first, then this line can move to a newer Opencast minor.`,
   );
   process.exit(0);
 }

@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   expectedArtifacts,
+  newerTag,
   opencastArtifacts,
   parsePom,
   parseVersion,
@@ -132,7 +133,28 @@ if (!tagExists && artifacts.every((a) => a.status === 200)) {
   source = { published: publishedSource(xml), head: git("rev-parse", "HEAD") };
 }
 
-const plan = planRelease({ version, tagExists, releaseExists, artifacts, opencast, source });
+const newer = tagExists
+  ? null
+  : newerTag(
+      execFileSync("git", ["ls-remote", "--tags", "origin", `refs/tags/v${major}.*`], {
+        cwd: root,
+        encoding: "utf8",
+      })
+        .split("\n")
+        .map((line) => line.split("refs/tags/")[1])
+        .filter((name) => name && !name.endsWith("^{}")),
+      version,
+    );
+
+const plan = planRelease({
+  version,
+  tagExists,
+  releaseExists,
+  artifacts,
+  opencast,
+  source,
+  newer,
+});
 for (const error of plan.errors) console.error(`::error::${error}`);
 if (plan.errors.length > 0) {
   console.error("Nothing was published. Fix the errors above and re-run.");

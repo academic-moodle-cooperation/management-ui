@@ -9,6 +9,7 @@
 //     project version       <VERSION next patch>-SNAPSHOT   20.9.3-SNAPSHOT
 //     Opencast parent pin   <MAJOR>-SNAPSHOT                org.opencastproject:base:20-SNAPSHOT
 //     <opencast.version>    <MAJOR>-SNAPSHOT                20-SNAPSHOT
+//     backend/package.json  <VERSION>                       the product package
 //
 //   release state  (the release commit: made by release.yml on top of the branch
 //                   tip and only ever reachable through its tag, not a branch)
@@ -127,6 +128,18 @@ for (const file of [...poms, templatePom]) {
   if (file !== templatePom) after = after.replace(needle, `<version>${targetVersion}</version>`);
   if (file === "pom.xml") after = after.replace(sourceRe, `$1${source}$2`);
   if (after !== before) changes.push({ file, after });
+}
+
+// The private product package (backend/package.json) carries VERSION. A forward
+// merge can bring the other line's value along; `line:derive` puts it right.
+const productManifest = "backend/package.json";
+if (!released) {
+  const before = read(productManifest);
+  const manifest = JSON.parse(before);
+  if (manifest.version !== version) {
+    manifest.version = version;
+    changes.push({ file: productManifest, after: `${JSON.stringify(manifest, null, 2)}\n` });
+  }
 }
 
 const summary = `project version ${targetVersion}, Opencast pins ${pin}`;

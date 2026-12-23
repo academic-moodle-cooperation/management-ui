@@ -3,6 +3,9 @@
 //
 //   pending   Print `true` when a changeset that releases something is waiting
 //             (release.yml: is this push the Version PR leg or the release leg?).
+//   drop-empty  Delete the changesets that release nothing (release.yml, on the
+//             release leg, in the runner only: with one left the changesets
+//             action neither opens a Version PR nor publishes).
 //   collect   Run BEFORE `changeset version`: remembers the pending changesets,
 //             which `changeset version` deletes.
 //   apply     Run AFTER it: bumps VERSION (the release counter only), stamps the
@@ -111,13 +114,21 @@ function packageChanges() {
   return changes.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** MAJOR.MINOR of the newest released tag of this major, or undefined. */
+/**
+ * MAJOR.MINOR of the newest released tag of this major, or undefined. Tags from
+ * before the Opencast-aligned scheme do not count: their minor was not an
+ * Opencast version. They are told apart by their pom, which pins a SNAPSHOT
+ * parent (a release commit of this scheme pins MAJOR.MINOR).
+ */
 function previousOpencast(major) {
   const tags = (tryGit("tag", "-l", `v${major}.*`, "--sort=-v:refname") ?? "")
     .split("\n")
     .filter(Boolean);
   const m = /^v(\d+\.\d+)\.\d+$/.exec(tags[0] ?? "");
-  return m?.[1];
+  if (!m) return undefined;
+  const pom = tryGit("show", `${tags[0]}:pom.xml`) ?? "";
+  const pin = /<parent>[\s\S]*?<version>([^<]+)<\/version>[\s\S]*?<\/parent>/.exec(pom)?.[1];
+  return pin === m[1] ? m[1] : undefined;
 }
 
 function apply() {
@@ -160,6 +171,7 @@ function apply() {
       packages,
       previousOpencast: previousOpencast(parseVersion(next.version).major),
       supersedes: next.supersedes,
+      carried: next.supersedes ? extractSection(atHead, next.supersedes) : undefined,
     });
     if (next.supersedes) changelog = markSuperseded(changelog, next.supersedes, next.version);
     changelog = upsertSection(changelog, next.version, section);
@@ -202,7 +214,12 @@ function section(version) {
 
 const [command, argument] = process.argv.slice(2);
 if (command === "pending") console.log(String(hasReleasingChangeset(pendingChangesets())));
-else if (command === "collect") collect();
+else if (command === "drop-empty") {
+  for (const c of pendingChangesets().filter((c) => c.releases.length === 0)) {
+    rmSync(at(join(".changeset", c.file)));
+    console.log(`product-release: set aside the empty changeset ${c.file} for this run.`);
+  }
+} else if (command === "collect") collect();
 else if (command === "apply") apply();
 else if (command === "notes" || command === "title") {
   const version = argument ?? readVersion();
@@ -218,4 +235,6 @@ else if (command === "notes" || command === "title") {
     );
   }
 } else
-  fail("usage: product-release.mjs pending | collect | apply | notes [version] | title [version]");
+  fail(
+    "usage: product-release.mjs pending | drop-empty | collect | apply | notes [version] | title [version]",
+  );
