@@ -15,7 +15,11 @@
 //     project version       <VERSION>                       20.9.2
 //     Opencast parent pin   <MAJOR.MINOR>                   org.opencastproject:base:20.9
 //     <opencast.version>    <MAJOR.MINOR>                   20.9
+//     <management-ui.source> the commit it is built from      (--source <sha>)
 //     -> no `-SNAPSHOT` anywhere in the poms; what is tagged is what is published.
+//        The source commit travels with the published root pom, so a release
+//        whose upload succeeded but whose tag did not can only be tagged from
+//        the same commit (scripts/release/plan.mjs).
 //
 // Modes:
 //   (no flag)   -> development state. `pnpm line:derive`, and the last step of
@@ -23,7 +27,8 @@
 //                  moves the poms to the next development version in one go, so
 //                  nothing has to be pushed to the branch after a release.
 //   --check     -> fail unless the poms are in development state (CI guard).
-//   --release   -> release state. Run by release.yml to build the release commit.
+//   --release [--source <sha>]
+//               -> release state. Run by release.yml to build the release commit.
 //
 // Both states are a pure function of VERSION, so the script needs no git tags
 // and no network. The scaffold template's parent pin is always `MAJOR-SNAPSHOT`:
@@ -48,8 +53,16 @@ const fail = (message) => {
 };
 
 const args = process.argv.slice(2);
-if (args.length > 1 || (args.length === 1 && args[0] !== "--release" && args[0] !== "--check")) {
-  fail("usage: update-maven-versions.mjs [--check | --release]");
+const usage = "usage: update-maven-versions.mjs [--check | --release [--source <sha>]]";
+let source = "unreleased";
+if (args[0] === "--release" && args[1] === "--source" && args.length === 3) {
+  if (!/^[0-9a-f]{40}$/.test(args[2])) fail(`--source takes a full commit id, got "${args[2]}"`);
+  source = args[2];
+} else if (
+  args.length > 1 ||
+  (args.length === 1 && args[0] !== "--release" && args[0] !== "--check")
+) {
+  fail(usage);
 }
 const mode = args[0]?.slice(2) ?? "development";
 
@@ -103,12 +116,16 @@ const propertyRe = new RegExp(
   "g",
 );
 
+const sourceRe = /(<management-ui\.source>)[^<]*(<\/management-ui\.source>)/;
+if (!sourceRe.test(read("pom.xml"))) fail("pom.xml has no <management-ui.source> property");
+
 const changes = [];
 for (const file of [...poms, templatePom]) {
   const value = file === templatePom ? templatePin : pin;
   const before = read(file);
   let after = before.replace(parentRe, `$1${value}$2`).replace(propertyRe, `$1${value}$2`);
   if (file !== templatePom) after = after.replace(needle, `<version>${targetVersion}</version>`);
+  if (file === "pom.xml") after = after.replace(sourceRe, `$1${source}$2`);
   if (after !== before) changes.push({ file, after });
 }
 

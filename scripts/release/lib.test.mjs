@@ -4,6 +4,8 @@ import { test } from "node:test";
 import {
   expectedArtifacts,
   extractSection,
+  hasReleasingChangeset,
+  markSuperseded,
   newestMinor,
   nextProductVersion,
   opencastArtifacts,
@@ -11,8 +13,10 @@ import {
   parseChangeset,
   parsePom,
   planRelease,
+  publishedSource,
   releaseTitle,
   renderSection,
+  sectionListsChanges,
   upsertSection,
 } from "./lib.mjs";
 
@@ -281,17 +285,132 @@ test("planRelease: an unreadable repository is an error, not 'not published'", (
   assert.match(plan.errors[0], /Unexpected HTTP 503/);
 });
 
-test("planRelease: uploaded but untagged only needs the tag and the GitHub Release", () => {
-  const plan = planRelease({
+test("planRelease: uploaded but untagged is tagged only from the commit the JARs were built from", () => {
+  const base = {
     version: "20.9.1",
     tagExists: false,
     releaseExists: false,
     artifacts: all(200),
     opencast: [],
+  };
+  const same = planRelease({
+    ...base,
+    source: { published: "a".repeat(40), head: "a".repeat(40) },
   });
   assert.deepEqual(
-    [plan.publish, plan.tag, plan.githubRelease, plan.errors],
+    [same.publish, same.tag, same.githubRelease, same.errors],
     [false, true, true, []],
+  );
+  // A later push must not move the tag onto code that is not in the JARs.
+  const later = planRelease({
+    ...base,
+    source: { published: "a".repeat(40), head: "b".repeat(40) },
+  });
+  assert.deepEqual([later.publish, later.tag, later.githubRelease], [false, false, false]);
+  assert.match(later.errors[0], /built from a{40}/);
+  // No recorded commit (a hand-made upload) is not guessed at either.
+  const unknown = planRelease({ ...base, source: { published: null, head: "b".repeat(40) } });
+  assert.match(unknown.errors[0], /unrecorded commit/);
+  assert.equal(planRelease(base).tag, false);
+});
+
+test("publishedSource reads the commit from a published root pom", () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  assert.equal(
+    publishedSource(`<properties><management-ui.source>${sha}</management-ui.source></properties>`),
+    sha,
+  );
+  assert.equal(publishedSource("<management-ui.source>unreleased</management-ui.source>"), null);
+  assert.equal(publishedSource(null), null);
+});
+
+test("a changeset after a release that never completed gets its own version", () => {
+  // 20.9.1 was prepared (section written by its Version PR) but never tagged.
+  const section = renderSection({
+    version: "20.9.1",
+    pluginApi: { before: "1.2.0", after: "1.2.0" },
+    changesets: [{ releases: [{ name: "@oc-mui/product", type: "patch" }], summary: "First fix." }],
+    packages: [],
+  });
+  const recorded = sectionListsChanges(
+    extractSection(upsertSection("", "20.9.1", section), "20.9.1"),
+  );
+  assert.equal(recorded, true);
+  assert.deepEqual(nextProductVersion("20.9.1", { tagExists: false, hasChanges: true, recorded }), {
+    version: "20.9.2",
+    release: true,
+    supersedes: "20.9.1",
+  });
+  // Nothing new: the retry releases 20.9.1 and leaves its section alone.
+  assert.deepEqual(
+    nextProductVersion("20.9.1", { tagExists: false, hasChanges: false, recorded }),
+    {
+      version: "20.9.1",
+      release: true,
+      keepSection: true,
+    },
+  );
+
+  const next = renderSection({
+    version: "20.9.2",
+    pluginApi: { before: "1.2.0", after: "1.2.0" },
+    changesets: [
+      { releases: [{ name: "@oc-mui/product", type: "patch" }], summary: "Second fix." },
+    ],
+    packages: [],
+    supersedes: "20.9.1",
+  });
+  let log = upsertSection("", "20.9.1", section);
+  log = upsertSection(markSuperseded(log, "20.9.1", "20.9.2"), "20.9.2", next);
+  assert.match(extractSection(log, "20.9.2"), /everything listed under 20\.9\.1/);
+  assert.match(
+    extractSection(log, "20.9.1"),
+    /\*\*Never released\.\*\* These changes are part of 20\.9\.2/,
+  );
+  assert.match(extractSection(log, "20.9.1"), /First fix\./);
+  assert.ok(log.indexOf("## 20.9.2") < log.indexOf("## 20.9.1"));
+  assert.equal(markSuperseded(log, "20.9.1", "20.9.2"), log);
+});
+
+test("the section an Opencast minor bump writes lists no changes, so the Version PR may rewrite it", () => {
+  const section = renderSection({
+    version: "20.10.0",
+    pluginApi: { before: "1.2.0", after: "1.2.0" },
+    changesets: [],
+    packages: [],
+    previousOpencast: "20.9",
+  });
+  assert.match(section, /First release built for Opencast 20\.10 \(before: 20\.9\)/);
+  assert.doesNotMatch(section, /No user-facing changes/);
+  const recorded = sectionListsChanges(
+    extractSection(upsertSection("", "20.10.0", section), "20.10.0"),
+  );
+  assert.equal(recorded, false);
+  assert.deepEqual(
+    nextProductVersion("20.10.0", { tagExists: false, hasChanges: true, recorded }),
+    {
+      version: "20.10.0",
+      release: true,
+    },
+  );
+});
+
+test("upsertSection keeps `$` sequences of a replaced section literal", () => {
+  const first = upsertSection("", "20.9.1", "## 20.9.1\n\nold\n");
+  const second = upsertSection(first, "20.9.1", "## 20.9.1\n\nCosts $& and $1 and $$.\n");
+  assert.match(second, /Costs \$& and \$1 and \$\$\./);
+  assert.doesNotMatch(second, /old/);
+});
+
+test("only a changeset that names a package is pending", () => {
+  assert.equal(hasReleasingChangeset([]), false);
+  assert.equal(hasReleasingChangeset([parseChangeset("---\n---\n")]), false);
+  assert.equal(
+    hasReleasingChangeset([
+      parseChangeset("---\n---\n"),
+      parseChangeset('---\n"@oc-mui/product": patch\n---\n\nx\n'),
+    ]),
+    true,
   );
 });
 

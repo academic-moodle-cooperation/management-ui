@@ -16,17 +16,38 @@ export function parseVersion(version) {
  * A release only ever moves the counter; major and minor move by hand, with
  * the Opencast version the line is built for.
  *
- *   - VERSION not tagged yet (a line's first release for a new Opencast minor,
- *     or a release that never completed)        -> release VERSION as it is
- *   - VERSION tagged and something to release   -> counter + 1
- *   - VERSION tagged and nothing to release     -> unchanged, no release
+ *   - VERSION not tagged, nothing recorded for it yet (a line's first release
+ *     for a new Opencast minor)                   -> release VERSION as it is
+ *   - VERSION not tagged, but its changelog section already lists changes (a
+ *     release that never completed) and more changes arrived
+ *                                                 -> counter + 1; the new section
+ *                                                    says it contains the old one
+ *   - VERSION not tagged, section recorded, nothing new -> release VERSION, keep
+ *                                                    the section
+ *   - VERSION tagged and something to release     -> counter + 1
+ *   - VERSION tagged and nothing to release       -> unchanged, no release
+ *
+ * `recorded` is true when CHANGELOG-<major>.md at HEAD has a section for VERSION
+ * that lists changes (see sectionListsChanges). Without this, a changeset that
+ * lands after a failed release would replace that section and lose its entries.
  */
-export function nextProductVersion(current, { tagExists, hasChanges }) {
+export function nextProductVersion(current, { tagExists, hasChanges, recorded = false }) {
   const { major, minor, patch } = parseVersion(current);
-  if (!tagExists) return { version: current, release: true };
+  const bumped = `${major}.${minor}.${patch + 1}`;
+  if (!tagExists) {
+    if (!recorded) return { version: current, release: true };
+    if (!hasChanges) return { version: current, release: true, keepSection: true };
+    return { version: bumped, release: true, supersedes: current };
+  }
   if (!hasChanges) return { version: current, release: false };
-  return { version: `${major}.${minor}.${patch + 1}`, release: true };
+  return { version: bumped, release: true };
 }
+
+/** True when a release section body lists changes (not only its header lines). */
+export const sectionListsChanges = (body) => /^### /m.test(body ?? "");
+
+/** True when at least one changeset names a package (an empty one releases nothing). */
+export const hasReleasingChangeset = (changesets) => changesets.some((c) => c.releases.length > 0);
 
 /** A `.changeset/*.md` file: front matter `"pkg": bump` lines, then the summary. */
 export function parseChangeset(text) {
@@ -56,8 +77,16 @@ const majorOf = (v) => Number(String(v).split(".")[0]);
  * @param changesets  parsed changesets consumed by this release
  * @param packages    [{ name, before, after, private }] version changes
  * @param previousOpencast  MAJOR.MINOR of the previous release of this line, if known
+ * @param supersedes  a version that was prepared but never tagged; its changes ship with this one
  */
-export function renderSection({ version, pluginApi, changesets, packages, previousOpencast }) {
+export function renderSection({
+  version,
+  pluginApi,
+  changesets,
+  packages,
+  previousOpencast,
+  supersedes,
+}) {
   const { major, minor } = parseVersion(version);
   const opencast = `${major}.${minor}`;
   const notesFor = (name, type) =>
@@ -72,6 +101,13 @@ export function renderSection({ version, pluginApi, changesets, packages, previo
   if (previousOpencast && previousOpencast !== opencast) {
     lines.push(
       `First release built for Opencast ${opencast} (before: ${previousOpencast}). The bundles require Opencast ${opencast} or a newer ${major}.x.`,
+      "",
+    );
+  }
+
+  if (supersedes) {
+    lines.push(
+      `Also contains everything listed under ${supersedes}, which was never released.`,
       "",
     );
   }
@@ -174,10 +210,19 @@ export function upsertSection(content, version, section) {
   const base = content && content.trim() ? content : changelogHeader(major);
   const re = sectionRe(version);
   const block = `${section.trimEnd()}\n\n`;
-  if (re.test(base)) return `${base.replace(re, block).trimEnd()}\n`;
+  if (re.test(base)) return `${base.replace(re, () => block).trimEnd()}\n`;
   const first = base.search(/^## /m);
   if (first === -1) return `${base.trimEnd()}\n\n${block}`.trimEnd() + "\n";
   return `${base.slice(0, first)}${block}${base.slice(first)}`.trimEnd() + "\n";
+}
+
+/** Mark the section of a version that was never tagged, pointing at the release that carries it. */
+export function markSuperseded(content, version, by) {
+  const body = extractSection(content, version);
+  if (body === null) return content;
+  const note = `**Never released.** These changes are part of ${by}.`;
+  if (body.includes(note)) return content;
+  return upsertSection(content, version, `## ${version}\n\n${note}\n\n${body}\n`);
 }
 
 /** The body of one release section (without its `## version` heading), or null. */
@@ -212,6 +257,12 @@ export function parsePom(xml) {
     artifactId: tag(own, "artifactId"),
     packaging: tag(own, "packaging") ?? "jar",
   };
+}
+
+/** The commit a published root pom was built from (`<management-ui.source>`), or null. */
+export function publishedSource(pomXml) {
+  const m = /<management-ui\.source>([0-9a-f]{7,40})<\/management-ui\.source>/.exec(pomXml ?? "");
+  return m?.[1] ?? null;
 }
 
 /** Opencast artifactIds the build resolves at `<opencast.version>`: the parent and the managed dependencies. */
@@ -253,8 +304,10 @@ export function expectedArtifacts(modules, version, { signatures = true } = {}) 
  * @param releaseExists  the GitHub Release for that tag exists
  * @param artifacts      [{ path, status }] HTTP status of every expected file of ours
  * @param opencast       [{ artifact, status }] HTTP status of the Opencast poms the build needs
+ * @param source         { published, head }: the commit the published JARs were built
+ *                       from (read from the published root pom) and the commit of this run
  */
-export function planRelease({ version, tagExists, releaseExists, artifacts, opencast }) {
+export function planRelease({ version, tagExists, releaseExists, artifacts, opencast, source }) {
   const { major, minor } = parseVersion(version);
   const none = { publish: false, tag: false, githubRelease: false, errors: [] };
   if (tagExists && releaseExists) return { ...none, reason: `v${version} is released.` };
@@ -289,6 +342,19 @@ export function planRelease({ version, tagExists, releaseExists, artifacts, open
     };
   }
   if (missing.length === 0) {
+    // The JARs are out but the tag is not: only the commit they were built from
+    // may be tagged, or the tag would name code that is not in the JARs.
+    if (!source?.published || source.published !== source.head) {
+      return {
+        ...none,
+        errors: [
+          `${version} is complete in the Maven repository, built from ${source?.published ?? "an unrecorded commit"}, ` +
+            `but is not tagged and this run is on ${source?.head ?? "an unknown commit"}. ` +
+            `Re-run the release run of that commit (Actions → Release), or tag it by hand; ` +
+            `tagging this commit would name code that is not in the published JARs.`,
+        ],
+      };
+    }
     return {
       ...none,
       tag: true,

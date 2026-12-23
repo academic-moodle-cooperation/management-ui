@@ -93,7 +93,7 @@ jobs:
 
           **Merging is a decision:** from \`${NEW_VERSION}\` on, the bundles require Opencast ${OPENCAST} or newer. Installations on an older minor have to upgrade Opencast before they can take a release.
 
-          After the merge, the Version Packages PR writes the changelog section for \`${NEW_VERSION}\`; merging that one releases it.
+          **Merging releases:** with no changeset waiting on \`${LINE}\`, the merge publishes \`${NEW_VERSION}\` straight away (the changelog section is part of this pull request). If changesets are waiting, the Version Packages PR comes first and keeps the version.
 
           Pull requests opened by a workflow do not start CI. Close and reopen this one to run the checks.
 

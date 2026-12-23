@@ -26,6 +26,7 @@ import {
   parsePom,
   parseVersion,
   planRelease,
+  publishedSource,
 } from "./lib.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -116,7 +117,22 @@ const opencast = tagExists
       })),
     );
 
-const plan = planRelease({ version, tagExists, releaseExists, artifacts, opencast });
+// JARs out, tag missing: which commit were they built from?
+let source;
+if (!tagExists && artifacts.every((a) => a.status === 200)) {
+  const rootPom = parsePom(readFileSync(join(root, "pom.xml"), "utf8"));
+  const path = `${rootPom.groupId.replace(/\./g, "/")}/${rootPom.artifactId}/${version}/${rootPom.artifactId}-${version}.pom`;
+  const url = `${repo}/${path}`;
+  let xml = null;
+  if (url.startsWith("file://")) xml = readFileSync(fileURLToPath(url), "utf8");
+  else {
+    const response = await fetch(url, { redirect: "follow" });
+    if (response.ok) xml = await response.text();
+  }
+  source = { published: publishedSource(xml), head: git("rev-parse", "HEAD") };
+}
+
+const plan = planRelease({ version, tagExists, releaseExists, artifacts, opencast, source });
 for (const error of plan.errors) console.error(`::error::${error}`);
 if (plan.errors.length > 0) {
   console.error("Nothing was published. Fix the errors above and re-run.");

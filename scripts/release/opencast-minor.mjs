@@ -3,17 +3,27 @@
 //
 // Run in a checkout of the line. If Opencast <major>.<newer minor> is complete
 // in the repository, it sets VERSION to <major>.<minor>.0, re-stamps the poms
-// and adds an empty changeset (the poms sit inside versioned packages, and the
-// release needs a Version PR to write the changelog section). The release
-// tooling then names the new Opencast version in the changelog by itself.
+// and the product package, and writes the changelog section of that version.
+// No changeset: one would travel to the other lines with the forward merge and
+// cut a release there. Merging the pull request is the release - unless
+// changesets are waiting on the line; then the Version PR comes first and
+// rewrites the section for the same version, with their notes.
 // Prints `version=<new VERSION>` (also to $GITHUB_OUTPUT), or nothing to do.
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { opencastArtifacts, opencastBump, parseVersion } from "./lib.mjs";
+import {
+  PRODUCT_PACKAGE,
+  changelogFile,
+  opencastArtifacts,
+  opencastBump,
+  parseVersion,
+  renderSection,
+  upsertSection,
+} from "./lib.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const repo = "https://mvn.academic-moodle-cooperation.org/releases";
@@ -49,7 +59,34 @@ if (missing.length > 0) {
 
 writeFileSync(join(root, "VERSION"), `${next}\n`);
 execFileSync("node", ["scripts/update-maven-versions.mjs"], { cwd: root, stdio: "inherit" });
-writeFileSync(join(root, `.changeset/opencast-${major}-${minor}.md`), "---\n---\n");
+
+const manifestPath = join(root, "backend/package.json");
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+if (manifest.name !== PRODUCT_PACKAGE)
+  throw new Error(`backend/package.json is not ${PRODUCT_PACKAGE}`);
+manifest.version = next;
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+const api =
+  /PLUGIN_API_VERSION\s*=\s*"([^"]+)"/.exec(
+    readFileSync(join(root, "packages/plugin-system/src/apiVersion.ts"), "utf8"),
+  )?.[1] ?? "unknown";
+const before = parseVersion(current);
+const file = join(root, changelogFile(next));
+writeFileSync(
+  file,
+  upsertSection(
+    existsSync(file) ? readFileSync(file, "utf8") : "",
+    next,
+    renderSection({
+      version: next,
+      pluginApi: { before: api, after: api },
+      changesets: [],
+      packages: [],
+      previousOpencast: `${before.major}.${before.minor}`,
+    }),
+  ),
+);
 console.log(`VERSION ${current} -> ${next} (Opencast ${pin}).`);
 console.log(`version=${next}`);
 if (process.env.GITHUB_OUTPUT)

@@ -141,11 +141,10 @@ jobs:
             fi
             echo "This line: r/${THIS_MAJOR}.x — newest existing: r/${NEWEST_MAJOR}.x"
           fi
-          if ls .changeset/*.md 2>/dev/null | grep -qv README; then
-            echo "pending=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "pending=false" >> "$GITHUB_OUTPUT"
-          fi
+          # Only changesets that release something count: an empty one (no
+          # package in its front matter) opens no Version PR, so it must not
+          # hold the release leg back either. It is consumed by the next Version PR.
+          echo "pending=$(node scripts/release/product-release.mjs pending)" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -222,6 +221,8 @@ jobs:
         #   - v<VERSION> tagged and released          -> nothing (a forward merge, a re-run)
         #   - tagged, but no GitHub Release           -> only the GitHub Release
         #   - our JARs complete in the AMC repository -> only the tag and the GitHub Release
+        #                                                (only on the commit they were built
+        #                                                from, recorded in the published pom)
         #   - none of them there                      -> build, sign, deploy, tag, release;
         #                                                needs Opencast MAJOR.MINOR of VERSION
         #                                                in the AMC repository
@@ -276,7 +277,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -q --detach
-          node scripts/update-maven-versions.mjs --release
+          node scripts/update-maven-versions.mjs --release --source "${GITHUB_SHA}"
           if LEFT="$(git grep -n -e '-SNAPSHOT' -- 'pom.xml' '**/pom.xml' ':!**/templates/**')"; then
             echo "::error::The release commit must not contain -SNAPSHOT, but found:"
             echo "${LEFT}"

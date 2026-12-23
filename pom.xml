@@ -22,6 +22,9 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <opencast.version>20-SNAPSHOT</opencast.version>
+    <!-- The commit a release is built from; stamped into the release commit by
+         scripts/update-maven-versions.mjs, "unreleased" on every branch. -->
+    <management-ui.source>unreleased</management-ui.source>
     <!-- Build performance optimizations -->
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
