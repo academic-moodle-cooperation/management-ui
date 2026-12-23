@@ -166,6 +166,25 @@ describe("DateTimePicker", () => {
     expect(container.querySelector("svg.lucide-x")?.classList.contains("hidden")).toBe(true);
   });
 
+  it("reports a clear to the caller as null, once", () => {
+    const onJsDateChange = vi.fn();
+    const { container } = render(
+      <DateTimePicker
+        aria-label="Start"
+        granularity="minute"
+        jsDate={VALUE}
+        onJsDateChange={onJsDateChange}
+      />,
+    );
+
+    const clearIcon = container.querySelector("svg.lucide-x");
+    if (!clearIcon) throw new Error("no clear button");
+    fireEvent.click(clearIcon);
+
+    expect(onJsDateChange).toHaveBeenCalledTimes(1);
+    expect(onJsDateChange).toHaveBeenCalledWith(null);
+  });
+
   it("reports the same day again when it is picked after a clear", () => {
     const onJsDateChange = vi.fn();
     const { container } = render(
@@ -180,12 +199,13 @@ describe("DateTimePicker", () => {
     const clearIcon = container.querySelector("svg.lucide-x");
     if (!clearIcon) throw new Error("no clear button");
     fireEvent.click(clearIcon);
-    expect(onJsDateChange).not.toHaveBeenCalled();
+    expect(onJsDateChange).toHaveBeenCalledTimes(1);
+    expect(onJsDateChange).toHaveBeenLastCalledWith(null);
 
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /January 14/ }));
 
-    expect(onJsDateChange).toHaveBeenCalledTimes(1);
-    expect(onJsDateChange).toHaveBeenCalledWith(new Date(2026, 0, 14));
+    expect(onJsDateChange).toHaveBeenCalledTimes(2);
+    expect(onJsDateChange).toHaveBeenLastCalledWith(new Date(2026, 0, 14));
   });
 
   it("leaves calendar and time field empty without a value", () => {

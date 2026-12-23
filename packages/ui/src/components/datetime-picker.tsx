@@ -322,8 +322,11 @@ const DateTimePicker = React.forwardRef<
      * `value` and `onChange`.
      */
     jsDate?: Date | null;
-    /** Called with every complete value the user picks or types; not called when the value is cleared. */
-    onJsDateChange?: (date: Date) => void;
+    /**
+     * Called with every complete value the user picks or types, and with
+     * `null` when the clear button empties the picker.
+     */
+    onJsDateChange?: (date: Date | null) => void;
     showClearButton?: boolean;
   }
 >(({ jsDate, onJsDateChange, showClearButton = true, ...props }, ref) => {
@@ -396,11 +399,13 @@ const DateTimePicker = React.forwardRef<
   }, [state.value, onJsDateChange]);
 
   // The clear button empties the whole picker: the trigger field, the selected
-  // day and the time field. Picking the same value again is a change again.
+  // day and the time field, and reports that as `null`. Picking the same value
+  // again is a change again.
   const clear = () => {
     reportedValue.current = undefined;
     state.setValue(null);
     setJsDatetime(null);
+    onJsDateChange?.(null);
   };
 
   // The time field has no visible label; it takes the name of the picker.

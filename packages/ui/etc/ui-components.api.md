@@ -413,7 +413,7 @@ export interface DatePickerProps {
 // @public (undocumented)
 export const DateTimePicker: React_3.ForwardRefExoticComponent<DatePickerStateOptions<DateValue> & {
     jsDate?: Date | null;
-    onJsDateChange?: (date: Date) => void;
+    onJsDateChange?: (date: Date | null) => void;
     showClearButton?: boolean;
 } & React_3.RefAttributes<DateTimePickerRef>>;
 
