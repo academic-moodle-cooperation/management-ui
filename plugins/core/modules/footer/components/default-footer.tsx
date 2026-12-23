@@ -1,6 +1,7 @@
 import React from "react";
 
 import { usePluginTranslation } from "@oc-mui/i18n";
+import { PLUGIN_API_VERSION } from "@oc-mui/plugin-system";
 
 // Injected at build time via Vite `define` (see apps/shell/vite.config.ts).
 // `typeof` guards keep this rendering sensibly when the define is absent
@@ -9,6 +10,10 @@ declare const __APP_VERSION__: string;
 declare const __GIT_COMMIT__: string;
 const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.0";
 const GIT_COMMIT = typeof __GIT_COMMIT__ !== "undefined" ? __GIT_COMMIT__ : "";
+// The product version names the Opencast version the build is for and says
+// nothing about plugins; the plugin API version is the number that does. Shown
+// as MAJOR.MINOR, like the contract pills on the landing page.
+const PLUGIN_API = PLUGIN_API_VERSION.split(".").slice(0, 2).join(".");
 const REPO_URL = "https://github.com/academic-moodle-cooperation/management-ui";
 
 /**
@@ -35,6 +40,7 @@ const DefaultFooter: React.FC = () => {
           </>
         ) : null}
       </span>
+      <span className="text-sm text-muted-foreground">Plugin API {PLUGIN_API}</span>
       <span className="text-sm text-muted-foreground">© {new Date().getFullYear()}</span>
       {/* Points home while the repo was private and the docs 404'd (#300);
           now the published docs site. */}
