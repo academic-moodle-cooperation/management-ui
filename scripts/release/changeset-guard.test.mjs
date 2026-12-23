@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { baseOf, bumpedWithoutRelease, deletedChangesets, unreached } from "./changeset-guard.mjs";
+import { baseOf, check } from "./changeset-guard.mjs";
 
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "oc-mui-guard-"));
@@ -78,16 +78,19 @@ function world() {
       git("checkout", "-q", "-b", `changeset-release/${major}`);
       const pending = readdirSync(join(dir, ".changeset")).filter((f) => f !== "README.md");
       const releasing = pending.filter((f) => /:/.test(read(`.changeset/${f}`).split("---")[1]));
+      const bumps = releasing.some((f) => read(`.changeset/${f}`).includes("@oc-mui/ui"));
       for (const f of pending) rmSync(join(dir, ".changeset", f));
       const pkg = JSON.parse(read("packages/ui/package.json"));
       const [a, b, c] = pkg.version.split(".").map(Number);
-      if (releasing.length > 0) pkg.version = `${a}.${b}.${c + 1}`;
+      const next = `${a}.${b}.${c + 1}`;
+      const listed = bumps ? `\n- \`@oc-mui/ui\` ${pkg.version} → ${next}\n` : "";
+      if (bumps) pkg.version = next;
       write("packages/ui/package.json", JSON.stringify(pkg));
       const [M, m, p] = read("VERSION").trim().split(".").map(Number);
       const tagged = git("tag", "-l", `v${M}.${m}.${p}`) !== "";
       const version = tagged ? `${M}.${m}.${p + 1}` : `${M}.${m}.${p}`;
       write("VERSION", `${version}\n`);
-      write(`CHANGELOG-${major}.md`, `${read(`CHANGELOG-${major}.md`)}\n## ${version}\n`);
+      write(`CHANGELOG-${major}.md`, `${read(`CHANGELOG-${major}.md`)}\n## ${version}\n${listed}`);
       commit("chore(release): version packages");
       w.on(line);
       git("merge", "-q", "--no-ff", `changeset-release/${major}`, "-m", "merge the Version PR");
@@ -112,24 +115,30 @@ function world() {
         .filter(Boolean)
         .map(Number);
       const newest = major === Math.max(...majors);
-      const base = baseOf(dir, String(major));
-      const { consumed, lost } = deletedChangesets(dir, String(major), base);
-      const missing = [];
-      if (!newest && !pending) {
-        for (const m of majors.filter((n) => n > major)) {
-          missing.push(...unreached(dir, consumed, `r/${m}.x`).map((u) => u.file.slice(11, -3)));
-        }
-      }
+      // The real step, reading the newer lines from "origin" (this repository itself).
+      const result = check(dir, { major: String(major), newest, pending });
+      w.last = result;
+      const names = (files) => [...new Set(files.map((f) => f.slice(11, -3)))].sort();
+      assert.equal(
+        result.errors.length > 0,
+        result.found.lost.length +
+          result.found.unreached.length +
+          result.found.bumped.length +
+          result.found.downgraded.length >
+          0,
+        "an error for everything found, and only then",
+      );
       return {
-        lost: lost.map((l) => l.file.slice(11, -3)).sort(),
-        unreached: [...new Set(missing)].sort(),
-        bumped: newest && !pending ? bumpedWithoutRelease(dir, String(major), base).length : 0,
+        lost: names(result.found.lost),
+        unreached: names(result.found.unreached),
+        bumped: result.found.bumped.length,
       };
     },
     done: () => rmSync(dir, { recursive: true, force: true }),
   };
 
   git("init", "-q", "-b", "develop");
+  git("remote", "add", "origin", dir);
   write(".changeset/README.md", "readme\n");
   write("packages/ui/package.json", JSON.stringify({ name: "@oc-mui/ui", version: "2.0.0" }));
   write("CHANGELOG-19.md", "# 19\n");
@@ -318,11 +327,21 @@ test("syncing develop into the older line after the newer one was released, befo
     w.merge("develop"); // carries 20's Version commit: deletes 19's pending changeset
     const wrong = w.git("rev-parse", "HEAD");
     assert.deepEqual(w.guard("r/19.x").lost, ["two"]);
-    w.git("checkout", `${wrong}^1`, "--", ".changeset/two.md", "packages/ui/package.json");
+    // The documented recovery on an older line: the changeset back under its
+    // name, naming only the product - the packages are released already.
+    w.write(".changeset/two.md", `---\n"@oc-mui/product": patch\n---\n\ntwo\n`);
     w.commit("restore what the merge took");
     assert.deepEqual(w.guard("r/19.x", { pending: true }), clean);
     w.versionPr("r/19.x", { release: false });
     assert.deepEqual(w.guard("r/19.x"), clean, "the Version PR after the recovery");
+    w.release("r/19.x");
+    // ... and nothing travels upward afterwards: no downgrade, nothing pending again.
+    const before = w.read("packages/ui/package.json");
+    w.on("r/20.x");
+    w.merge("r/19.x");
+    assert.deepEqual(w.guard("r/20.x"), clean);
+    assert.equal(w.read("packages/ui/package.json"), before);
+    assert.equal(existsSync(join(w.dir, ".changeset/two.md")), false);
   } finally {
     w.done();
   }
@@ -334,17 +353,24 @@ test("empty and line-only changesets are never reported", () => {
     cycle(w, "one");
     w.on("r/19.x");
     w.changeset("placeholder", "");
-    w.changeset("pin", `"@oc-mui/ui": patch\n---\n\nline-only: schema pin\n---`);
+    w.changeset("pin", `"@oc-mui/product": patch\n---\n\nline-only: schema pin\n---`);
     w.on("r/20.x");
     w.merge("r/19.x");
     w.versionPr("r/19.x");
     assert.deepEqual(w.guard("r/19.x"), clean);
     w.on("r/20.x");
     w.merge("r/19.x");
-    assert.deepEqual(w.guard("r/20.x").lost, []);
-    // "line-only" is a word of its own: "inline-only" does not exempt a changeset.
+    assert.deepEqual(
+      w.guard("r/20.x"),
+      clean,
+      "a product-only line-only changeset leaves 20 alone",
+    );
+    // The marker is a line that starts with "line-only:" - a mention elsewhere exempts nothing.
     w.on("r/19.x");
-    w.changeset("inline", `"@oc-mui/ui": patch\n---\n\ninline-only rendering\n---`);
+    w.changeset(
+      "inline",
+      `"@oc-mui/ui": patch\n---\n\ninline-only rendering, single-line-only\n---`,
+    );
     w.versionPr("r/19.x", { release: false });
     assert.deepEqual(w.guard("r/19.x").unreached, ["inline"]);
   } finally {
@@ -379,6 +405,157 @@ test("a new line is protected from the commit that gave it its own VERSION", () 
     w.on("r/21.x");
     w.merge("r/20.x");
     assert.deepEqual(w.guard("r/21.x").lost, ["two"]);
+  } finally {
+    w.done();
+  }
+});
+
+test("repairing a VERSION that a merge took from another line does not hide what that merge lost", () => {
+  const w = world();
+  try {
+    cycle(w, "one");
+    w.on("develop");
+    w.changeset("two");
+    w.git("checkout", "-q", "-b", "r/21.x");
+    w.write("VERSION", "21.0.0\n");
+    w.write("CHANGELOG-21.md", "# 21\n");
+    w.commit("line 21");
+    const start = w.git("rev-parse", "HEAD");
+    w.on("r/19.x");
+    w.merge("develop");
+    w.on("r/20.x");
+    w.merge("r/19.x");
+    w.versionPr("r/19.x");
+    w.versionPr("r/20.x");
+    w.on("r/21.x");
+    w.merge("r/20.x");
+    w.write("VERSION", "20.9.1\n");
+    w.git("commit", "-q", "-a", "--amend", "--no-edit"); // the merge took 20's VERSION along
+    assert.equal(w.read("VERSION").trim().split(".")[0], "20");
+    w.write("VERSION", "21.0.0\n");
+    w.commit("set VERSION back");
+    assert.equal(baseOf(w.dir, "21"), start);
+    assert.deepEqual(w.guard("r/21.x").lost, ["two"]);
+  } finally {
+    w.done();
+  }
+});
+
+test("a changeset dropped by a merge resolution is lost; one removed in a commit of its own is not", () => {
+  const w = world();
+  try {
+    cycle(w, "one");
+    w.on("r/20.x");
+    w.changeset("only-20");
+    w.on("r/19.x");
+    w.write("fix.txt", "x\n");
+    w.commit("a fix");
+    w.on("r/20.x");
+    w.git("merge", "-q", "--no-ff", "--no-commit", "r/19.x");
+    rmSync(join(w.dir, ".changeset/only-20.md"));
+    w.commit("merge r/19.x, dropping a changeset by accident");
+    assert.deepEqual(w.guard("r/20.x", { pending: true }).lost, ["only-20"]);
+    assert.match(w.last.errors[0], /only-20\.md/);
+  } finally {
+    w.done();
+  }
+});
+
+test("changeset names outside ASCII are read like any other", () => {
+  const w = world();
+  try {
+    cycle(w, "one");
+    w.on("r/19.x");
+    w.changeset("menü-fix");
+    w.versionPr("r/19.x", { release: false });
+    assert.deepEqual(w.guard("r/19.x").unreached, ["menü-fix"]);
+  } finally {
+    w.done();
+  }
+});
+
+test("a lower package version on the newest line is refused, pending changesets or not", () => {
+  const w = world();
+  try {
+    cycle(w, "one"); // ui 2.0.1 on both lines
+    w.on("r/20.x");
+    w.changeset("only-20");
+    w.versionPr("r/20.x"); // ui 2.0.2, released
+    w.on("r/19.x");
+    w.write("packages/ui/package.json", JSON.stringify({ name: "@oc-mui/ui", version: "2.0.0" }));
+    w.commit("versions set back on the older line");
+    w.changeset("three", `"@oc-mui/product": patch`);
+    w.on("r/20.x");
+    w.merge("r/19.x");
+    w.write("packages/ui/package.json", JSON.stringify({ name: "@oc-mui/ui", version: "2.0.0" }));
+    w.git("commit", "-q", "-a", "--amend", "--no-edit"); // the merge carried the lower version upward
+    w.guard("r/20.x", { pending: true });
+    assert.deepEqual(w.last.found.downgraded, ["@oc-mui/ui 2.0.2 → 2.0.0"]);
+    assert.match(w.last.errors.join(), /lower version/);
+    w.versionPr("r/20.x", { release: false });
+    w.guard("r/20.x");
+    assert.equal(w.last.found.downgraded.length, 1, "a new changelog section does not cover it");
+    assert.equal(w.last.errors.length, 1, "reported once, not as a bump as well");
+  } finally {
+    w.done();
+  }
+});
+
+test("a changelog section that does not name a bumped package does not cover the bump", () => {
+  const w = world();
+  try {
+    cycle(w, "one");
+    w.on("r/19.x");
+    w.changeset("hotfix");
+    w.versionPr("r/19.x", { release: false }); // released without forwarding first
+    w.on("r/20.x");
+    w.merge("r/19.x");
+    assert.equal(w.guard("r/20.x").bumped, 1);
+    // An Opencast-minor release writes a section of its own - without the package.
+    w.write("VERSION", "20.10.0\n");
+    w.write("CHANGELOG-20.md", `${w.read("CHANGELOG-20.md")}\n## 20.10.0\n\nOpencast 20.10\n`);
+    w.commit("chore: Opencast 20.10");
+    assert.equal(w.guard("r/20.x").bumped, 1);
+  } finally {
+    w.done();
+  }
+});
+
+test("an older line is told about changesets a newer line released that it never had pending", () => {
+  const w = world();
+  try {
+    cycle(w, "one");
+    w.on("develop");
+    w.changeset("two");
+    w.on("r/20.x");
+    w.merge("develop"); // wrong way round: the newest line first
+    w.versionPr("r/20.x");
+    w.on("develop");
+    w.merge("r/20.x");
+    w.on("r/19.x");
+    w.merge("develop");
+    assert.deepEqual(w.guard("r/19.x"), clean, "a warning, not an error");
+    assert.deepEqual(w.last.found.elsewhere, [".changeset/two.md"]);
+    assert.match(w.last.warnings[0], /two\.md/);
+  } finally {
+    w.done();
+  }
+});
+
+test("the step refuses flags that are not true or false", () => {
+  const w = world();
+  try {
+    assert.throws(() => check(w.dir, { major: "19", newest: undefined, pending: false }));
+    assert.throws(() => check(w.dir, { major: "", newest: true, pending: false }));
+    const script = new URL("./changeset-guard.mjs", import.meta.url).pathname;
+    for (const env of [{ NEWEST: "TRUE", PENDING: "false" }, { NEWEST: "true" }]) {
+      assert.throws(() =>
+        execFileSync(process.execPath, [script], {
+          env: { PATH: process.env.PATH, MAJOR: "20", ...env },
+          stdio: "pipe",
+        }),
+      );
+    }
   } finally {
     w.done();
   }
