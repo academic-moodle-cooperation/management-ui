@@ -116,11 +116,20 @@ export const createPluginManager = (): PluginManager => {
       return;
     }
 
-    currentPlugin = plugin; // Set current plugin for context
-    const initResult = plugin.initialize?.(manager);
-    plugins.set(plugin.name, plugin);
-    plugin.activate();
-    currentPlugin = undefined; // Clear current plugin
+    // `currentPlugin` prefixes the ids that initialize() registers. Restore the
+    // previous value even when initialize() or activate() throws, so a failing
+    // plugin cannot lend its name to whatever registers next, and a plugin that
+    // registers another from its own initialize() keeps its context afterwards.
+    const previousPlugin = currentPlugin;
+    currentPlugin = plugin;
+    let initResult: void | Promise<void>;
+    try {
+      initResult = plugin.initialize?.(manager);
+      plugins.set(plugin.name, plugin);
+      plugin.activate();
+    } finally {
+      currentPlugin = previousPlugin;
+    }
 
     logger.info(`Plugin "${plugin.name}" registered successfully.`, { pluginName: plugin.name });
 

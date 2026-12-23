@@ -4,6 +4,8 @@ import React from "react";
 import { useTranslation } from "@oc-mui/i18n";
 import { useAppConfig } from "@oc-mui/query";
 
+import { rememberReturnTarget } from "./returnTarget";
+
 /** Minimal default loader: an i18n'd "Loading…" line. Consumers normally
  * inject a richer `loadingComponent` (e.g. `AppLoader`). */
 function DefaultLoading() {
@@ -111,9 +113,10 @@ export const createLoginRoute = (parentRoute: AnyRoute, options: AuthRouteOption
       // append our own `?redirect=`: the param name is IdP-specific, and
       // blindly appending corrupts a login URL that already carries a
       // query string (the shipped default ends in `?target=/management-ui`).
-      // Returning the user to the *exact* deep route after SSO would need
-      // per-IdP return-param support — tracked as a follow-up.
+      // Instead the requested page is remembered in this tab, and the first
+      // signed-in load goes back to it (AuthInitializer, see returnTarget.ts).
       if (loginUrl) {
+        rememberReturnTarget(redirectParam);
         window.location.href = loginUrl;
         return <LoadingComponent />;
       }

@@ -23,6 +23,9 @@
  *   --skip      Comma-separated: captures, computed, caller-wins, roles.
  *   --shell     Also capture pages of the shell (light and dark, Chromium),
  *               with the mocked backend of the documentation screenshots.
+ *   --plugin-pages  Also measure pages of the in-tree plugins (light and dark,
+ *               the engines of --engines): captures, and values of the buttons
+ *               that carry classes of their own. See `tests/plugin-pages/`.
  *   --keep      With --ref: keep the temporary checkout (its path is printed).
  *
  * How `--ref` works: the commit is checked out into a temporary git worktree,
@@ -33,7 +36,8 @@
  * section added on a branch is therefore part of its baseline too.
  *
  * Output: <out>/meta.json, <out>/<engine>-<profile>/{captures/,computed.json.gz,
- * caller-wins.json}, <out>/shell/<light|dark>/*.png.
+ * caller-wins.json}, <out>/shell/<light|dark>/*.png,
+ * <out>/plugin-pages/{<engine>/<light|dark>/*.png,values-<engine>.json}.
  */
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -63,6 +67,7 @@ const { values } = parseArgs({
     only: { type: "string" },
     skip: { type: "string", default: "" },
     shell: { type: "boolean", default: false },
+    "plugin-pages": { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
   },
 });
@@ -77,7 +82,9 @@ const skip = values.skip.split(",").filter(Boolean);
 const INSTRUMENTS = [
   "apps/playground",
   "playwright.shell-pages.config.ts",
+  "playwright.plugin-pages.config.ts",
   "tests/docs-screenshots",
+  "tests/plugin-pages",
   "tests/_shared",
   "tests/e2e/_fixtures",
 ];
@@ -136,7 +143,8 @@ try {
   // server needs; the task runner would hand back a cached build made for
   // another base path.
   // The shell is served by its dev server, which reads the built packages too.
-  const filters = ["--filter=playground^...", ...(values.shell ? ["--filter=shell^..."] : [])];
+  const needsShell = values.shell || values["plugin-pages"];
+  const filters = ["--filter=playground^...", ...(needsShell ? ["--filter=shell^..."] : [])];
   await must("pnpm", ["exec", "turbo", "run", "build", ...filters], { cwd: tree });
   await must("pnpm", ["--filter", "playground", "exec", "vite", "build", "--base", "/"], {
     cwd: tree,
@@ -213,6 +221,33 @@ try {
             SHELL_PAGES_PORT: String(await freePort()),
             SHELL_PAGES_OUT: target,
             SHELL_PAGES_SCHEME: scheme,
+          },
+        },
+      );
+      if (status !== 0) failed = true;
+    }
+  }
+
+  if (values["plugin-pages"]) {
+    const target = path.join(out, "plugin-pages");
+    rmSync(target, { recursive: true, force: true });
+    // One run per engine, each with a dev server of its own.
+    for (const engine of values.engines.split(",")) {
+      const status = await run(
+        "pnpm",
+        [
+          "exec",
+          "playwright",
+          "test",
+          "--config=playwright.plugin-pages.config.ts",
+          `--project=${engine}`,
+        ],
+        {
+          cwd: tree,
+          env: {
+            ...process.env,
+            PLUGIN_PAGES_PORT: String(await freePort()),
+            PLUGIN_PAGES_OUT: target,
           },
         },
       );

@@ -140,11 +140,14 @@ test("[SER-04] typing in the search box sends the term to the backend", async ({
   ).toBe(0);
 });
 
-test("[SER-11] long titles and special characters round-trip without error", async ({ page }) => {
-  // The protocol's expectation text talks about validation errors, but the
-  // agreed intent is the opposite: there is no length or character limit, and
-  // neither may cause misbehaviour. So this pins the permissive behaviour.
-  const longTitle = `Ü&<>"'%\\/ ${"sehr langer Titel ".repeat(20)}Ende`;
+test("[SER-11] special characters and a title of the maximum length round-trip without error", async ({
+  page,
+}) => {
+  // Special characters may not cause misbehaviour. Length: Opencast keeps at
+  // most 255 characters of a series title, so a title of exactly that length
+  // must save unchanged; a longer one is refused (next test, #584).
+  const prefix = `Ü&<>"'%\\/ `;
+  const longTitle = `${prefix}${"x".repeat(255 - [...prefix].length)}`;
   const backend = await installMockBackend(page, { series: [makeSeries({ title: "Original" })] });
   await page.goto("/management-ui/series");
 
@@ -165,6 +168,23 @@ test("[SER-11] long titles and special characters round-trip without error", asy
     })
     .toBe(longTitle);
   expect(consoleErrors, consoleErrors.join("\n")).toHaveLength(0);
+});
+
+test("[SER-11] a series title over 255 characters is refused with a message and not saved", async ({
+  page,
+}) => {
+  // #584: Opencast would cut it at 255 characters and save the rest without a word.
+  const tooLong = "y".repeat(256);
+  const backend = await installMockBackend(page, { series: [makeSeries({ title: "Original" })] });
+  await page.goto("/management-ui/series");
+
+  await expect(page.getByRole("cell", { name: "Original" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("cell", { name: "Original" }).click();
+  await editFirstFieldAndSave(page, tooLong);
+
+  await expect(page.getByText(/your series title is too long/i)).toBeVisible({ timeout: 10_000 });
+  expect(backend.callsTo("MuiUpdateSeries"), "the over-long title was sent anyway").toHaveLength(0);
+  expect(backend.series[0]?.title).toBe("Original");
 });
 
 test("[SER-12] saving an edit updates the list without a reload", async ({ page }) => {

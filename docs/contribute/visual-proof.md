@@ -18,7 +18,7 @@ The [playground](../../apps/playground/README.md) hosts a **component gallery**:
 
 `layers` and `roles` are probes. They have cases for a check and nothing to look at, so they are left out of the captures and of the dump of computed values.
 
-Five measurements are taken from the gallery:
+Five measurements are taken from the gallery, and a sixth from pages of the in-tree plugins:
 
 | Measurement | Script | What it proves |
 |---|---|---|
@@ -27,6 +27,7 @@ Five measurements are taken from the gallery:
 | Caller wins | `check-caller-wins.mjs` | Whether a class passed to a component beats the component's own look, in every state |
 | Roles | `check-roles.mjs` | Whether every role and shared measure of [`roles.json`](../../packages/ui/src/styles/roles.json) shows where the contract says, when it is set alone, and that nothing else moves ([The look of a component](component-look.md)). Measured on the branch only: the contract is the branch's |
 | Shell pages | `playwright.shell-pages.config.ts` | Five screens of the real application against a mocked backend, light and dark: the four of the documentation screenshots and the default landing page with each of its three tabs |
+| Plugin pages | `playwright.plugin-pages.config.ts` | Buttons as the in-tree plugins write them, on their pages: captures and computed values, light and dark, in each engine. See [Plugin pages](#plugin-pages) |
 
 All scripts live in [`apps/playground/scripts/`](../../apps/playground/scripts/); each one documents its options at the top of the file.
 
@@ -55,7 +56,42 @@ Paste the summary into the pull request. A change that moves a component's look 
 
 A baseline is only valid for the machine, the browser version and the base commit it was made on: a font renders differently on another operating system, and a new browser version moves anti-aliasing. So there is no baseline in the repository. Make one when you need it, into `tmp/`, which git ignores.
 
-`--ref` checks the commit out into a temporary git worktree and copies the measuring instruments of your working tree over it: the playground with its gallery and scripts, and the files the shell capture needs. Both sides are therefore measured with the same gallery and the same scripts, and the only thing that differs is the thing under test, the packages. A section you add on your branch is part of your baseline too.
+`--ref` checks the commit out into a temporary git worktree and copies the measuring instruments of your working tree over it: the playground with its gallery and scripts, and the files the shell and plugin-page captures need. Both sides are therefore measured with the same gallery and the same scripts, and the only thing that differs is the thing under test, the packages. A section you add on your branch is part of your baseline too.
+
+## Plugin pages
+
+The gallery shows a base component alone. A plugin writes it with classes of its own, next to other elements, and that is where a change to a component can show without the gallery noticing: a class of the plugin that used to lose now holds, or a button gets narrower and its neighbour moves.
+
+`--plugin-pages` measures that on real pages. It starts the shell with a mocked backend and drives it to five scenes:
+
+| Scene | Page | Buttons measured |
+|---|---|---|
+| `discover` | Marketplace, tab "Discover", with an invented registry | Remove and Install of a registry entry, refresh, the trigger of the developer section |
+| `error-banner` | The same, after a load that failed | Dismiss |
+| `loading` | The developer section while a plugin loads from a URL | Try and Install with their spinners |
+| `theme-dialog` | Marketplace, tab "Themes", the dialog of an installed theme | Remove, also pressed |
+| `series-back` | Series, the create dialog after picking a way to create one | Back |
+
+```bash
+# Baseline and branch, with the plugin pages, in three engines.
+node apps/playground/scripts/measure.mjs --ref origin/develop --out tmp/gallery/base \
+  --plugin-pages --engines chromium,firefox,webkit
+node apps/playground/scripts/measure.mjs --out tmp/gallery/head \
+  --plugin-pages --engines chromium,firefox,webkit
+node apps/playground/scripts/compare.mjs tmp/gallery/base tmp/gallery/head
+```
+
+To measure only the plugin pages, add `--skip captures,computed,caller-wins,roles`. One engine takes about half a minute per side, after the build.
+
+The output is in `<out>/plugin-pages/`: a capture of the viewport per scene and per button under the pointer, in `<engine>/<light|dark>/`, and `values-<engine>.json` with twelve computed values of each button and of the icon inside it. `compare.mjs` adds two lines to its summary, one for the captures and one for the values, and prints every differing value with its button and state.
+
+Three things in the scenes are staged, so that a state shows at all:
+
+- The back button of the create-series dialog needs two ways to create a series, and the in-tree plugins register one. The spec loads a small invented plugin through the marketplace's own loader; it registers a second way and nothing else.
+- The installed theme is answered with an empty stylesheet: its Remove button needs an installed theme, the comparison needs the default look.
+- The footer's version line is replaced by a fixed text, because it shows the commit.
+
+The registry, its entries and the plugin host are invented, and every request to them is answered by the spec ([`tests/plugin-pages/sites.spec.ts`](../../tests/plugin-pages/sites.spec.ts)). When a plugin gets a new button with classes of its own that matter for the look, add it to the scene it shows in, or add a scene.
 
 ## Engines and the touch profile
 
@@ -114,3 +150,4 @@ The gallery is built to render the same picture on every load: the clock is fixe
 - The engines are the ones Playwright ships. Its WebKit is not Safari; a look by eye in the real browser stays part of a release.
 - Forced-colours mode, right-to-left text and screen readers are not measured.
 - The shell pages are captured in Chromium only, from the dev server.
+- The plugin pages cover the buttons listed above, on the desktop profile, at rest and under the pointer. They do not measure keyboard focus or the touch profile; the gallery does.

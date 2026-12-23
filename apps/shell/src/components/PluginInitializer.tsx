@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { registerPluginI18nNamespaces } from "@oc-mui/i18n";
 import {
@@ -7,6 +7,7 @@ import {
   createRendererPlugin,
   usePluginManager,
   type Plugin,
+  type PluginManager,
   readPluginPauses,
   readPluginPreviews,
 } from "@oc-mui/plugin-system";
@@ -16,10 +17,18 @@ import { loadAndRegister } from "@oc-mui/remote-plugin-loader";
 import { AppLoader } from "@oc-mui/ui/components";
 import { deepMerge, logger } from "@oc-mui/utils";
 
+import { loadAllAvailablePlugins } from "../bundledPlugins";
 import {
-  loadAllAvailablePlugins,
-  getEnabledPluginNamespaces,
-  isPluginEnabledAtRuntime,
+  decideBundledPlugin,
+  loadInPhases,
+  namesDisabledByOverride,
+  namesReplacedByOverride,
+  parsePluginOverrides,
+  PLUGIN_OVERRIDES_STORAGE_KEY,
+  settleInOrder,
+  type PluginOverrides,
+  type RemotePluginEntry,
+  type TabSelection,
 } from "../loadPlugins";
 import { loadJarPlugins } from "../services/jarPluginLoader";
 import {
@@ -28,122 +37,43 @@ import {
 } from "../services/localPluginsManifest";
 import { passesSharedDependencyGate } from "../services/sharedDepsGate";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Plugin Override Types & Helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface PluginOverride {
-  enabled: boolean;
-  mode: "additive" | "replacement";
-}
-
-interface PluginOverrides {
-  version: 1;
-  overrides: Record<string, PluginOverride>;
-}
-
-const OVERRIDE_STORAGE_KEY = "plugin_overrides";
-
-/**
- * Read plugin overrides from localStorage
- */
-const getPluginOverrides = (): PluginOverrides => {
+/** Read the plugin explorer's overrides from localStorage. */
+const readPluginOverrides = (): PluginOverrides => {
   try {
-    const data = localStorage.getItem(OVERRIDE_STORAGE_KEY);
-    if (!data) {
-      return { version: 1, overrides: {} };
-    }
-    const parsed = JSON.parse(data) as PluginOverrides;
-    if (parsed.version !== 1) {
-      return { version: 1, overrides: {} };
-    }
-    return parsed;
+    return parsePluginOverrides(localStorage.getItem(PLUGIN_OVERRIDES_STORAGE_KEY));
   } catch {
-    return { version: 1, overrides: {} };
+    return parsePluginOverrides(null);
   }
 };
 
-/**
- * Parse plugin name into namespace and type
- */
-const parsePluginName = (name: string): { namespace: string; type: string } => {
-  const [namespace, type] = name.split(":");
-  return { namespace: namespace || "unknown", type: type || "unknown" };
-};
-
-/**
- * Namespaces previewed in this tab (sessionStorage, written by the marketplace's
- * Try gesture for present-but-disabled plugins). Populated once per boot in
- * initializePlugins; honoured by every load gate below so a preview behaves
- * exactly like an enabled plugin — for this tab only.
- */
-let previewNamespaces = new Set<string>();
-
-/**
- * Namespaces paused in this tab (the preview contract's mirror image): enabled
- * on the deployment, but skipped at every gate here so a trial of a plugin
- * that fills the same slots can be seen on its own. Written by the marketplace
- * together with the trial that needs it.
- */
-let pausedNamespaces = new Set<string>();
-
-const matchesEnabledNamespace = (
-  entry: { namespace?: string | undefined },
-  enabledNamespaces: Set<string>,
-): boolean => {
-  if (entry.namespace !== undefined && pausedNamespaces.has(entry.namespace)) return false;
-  if (entry.namespace !== undefined && previewNamespaces.has(entry.namespace)) return true;
-  if (enabledNamespaces.size === 0) return true;
-  if (entry.namespace === undefined) return true;
-  return enabledNamespaces.has(entry.namespace);
-};
-
-/**
- * The per-slice runtime switch, `config.plugins[<ns>].enabled === false`, for
- * the bundled, JAR and .local-plugins paths. The namespace comes from the
- * entry, not from its `name`: a JAR entry's name is a display name. An entry
- * without a namespace has no slice to read, and a preview passes the switch
- * like it passes the filter.
- */
-const passesRuntimeSwitch = (
-  entry: { namespace?: string | undefined },
-  config: AppConfig,
-): boolean => {
-  const { namespace } = entry;
-  if (namespace === undefined || previewNamespaces.has(namespace)) return true;
-  if (isPluginEnabledAtRuntime(config, namespace)) return true;
-  logger.info(
-    `PluginInitializer: Skipping namespace "${namespace}" - disabled via config.plugins.${namespace}.enabled`,
-  );
-  return false;
-};
-
-/**
- * Entries declared as config plugins: `type: config`, or the `config` namespace
- * of a `.local-plugins/config/` folder, whose files need not carry the type.
- */
-const isConfigEntry = (entry: {
-  namespace?: string | undefined;
-  type?: string | undefined;
-}): boolean => entry.type === "config" || entry.namespace === "config";
-
-interface RemotePluginEntry {
-  url: string;
-  namespace?: string | undefined;
-  type?: string | undefined;
+/** What the JAR and .local-plugins manifests have in common. */
+interface RemoteManifestEntry extends RemotePluginEntry {
+  name: string;
+  cssUrl?: string | undefined;
+  localesUrl?: string | undefined;
+  i18nNamespaces?: string[] | undefined;
+  workspaceDependencies?: Record<string, string> | undefined;
 }
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 interface PluginInitializerProps {
   children: React.ReactNode;
   config?: AppConfig; // Add config prop
 }
 
-const initPromiseRef = { current: null as Promise<void> | null };
+/**
+ * One load per manager. The effect below runs again whenever the merged config
+ * changes, which every `app:config` overlay a plugin registers does, and on
+ * React Strict Mode's second mount. Those runs wait for the load in flight
+ * instead of starting another one, however long the load takes.
+ */
+const loadsInFlight = new WeakMap<PluginManager, Promise<void>>();
 
 export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, config }) => {
   const manager = usePluginManager();
   const [pluginsReady, setPluginsReady] = useState(false);
-  const initializingRef = useRef(false);
 
   useEffect(() => {
     // If plugins are already ready, just sync local state
@@ -152,22 +82,23 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
       return;
     }
 
-    // React Strict Mode: second mount may run while first init is still in progress.
-    // Wait for the in-flight init to finish so we get pluginsReady set.
-    if (initializingRef.current && initPromiseRef.current) {
-      void initPromiseRef.current.then(() => {
-        setPluginsReady(true);
-      });
-      return;
-    }
-    initializingRef.current = true;
-
     let didUnmount = false;
+
+    const inFlight = loadsInFlight.get(manager);
+    if (inFlight) {
+      void inFlight.then(() => {
+        if (!didUnmount) setPluginsReady(true);
+      });
+      return () => {
+        didUnmount = true;
+      };
+    }
+
     const registeredPluginNames: string[] = [];
     const disabledByOverride: Plugin[] = [];
 
     const registerPluginLocales = (
-      entries: Array<{ localesUrl?: string; i18nNamespaces?: string[] }>,
+      entries: Array<{ localesUrl?: string | undefined; i18nNamespaces?: string[] | undefined }>,
     ) => {
       entries.forEach((entry) => {
         if (entry.localesUrl && Array.isArray(entry.i18nNamespaces) && entry.i18nNamespaces.length > 0) {
@@ -177,44 +108,103 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
     };
 
     /**
-     * The two-phase load shared by the JAR and .local-plugins paths.
-     *
-     * Phase 1 takes declared config plugins only. The merged config is not
-     * complete until they have run, so anything loaded alongside them could
-     * not be held to a switch they contribute.
-     *
-     * Phase 2 gates everything else against the re-merged config. It repeats
-     * until a pass adds nothing, because a plugin that did not declare itself
-     * as config may still contribute namespaces.
+     * Register a bundled plugin and wait for an async initialize(). A plugin
+     * that throws or rejects is reported and the load goes on: one broken
+     * plugin must not keep the ones after it from loading.
      */
-    const loadInPhases = async <T extends RemotePluginEntry>(
+    const registerBundledPlugin = async (plugin: Plugin) => {
+      // Do not re-call initialize() when already registered (avoids duplicate
+      // app/sidebar registration in Strict Mode)
+      if (manager.plugins.has(plugin.name)) return;
+      registeredPluginNames.push(plugin.name);
+      try {
+        await manager.register(plugin);
+      } catch (error) {
+        logger.warn(`PluginInitializer: Bundled plugin "${plugin.name}" failed to initialize`, {
+          error: errorMessage(error),
+        });
+      }
+    };
+
+    /**
+     * Load one batch of a remote path (JAR or .local-plugins). The bundles are
+     * fetched in parallel but register in manifest order, so the `app:config`
+     * overlays of one batch merge in a fixed order instead of the order the
+     * fetches happen to finish in. Resolves once every plugin of the batch has
+     * finished initializing.
+     */
+    const remoteBatchLoader =
+      <T extends RemoteManifestEntry>(
+        label: string,
+        urlOf: (entry: T) => string,
+        skipPluginNames: Set<string>,
+      ) =>
+      async (entries: T[], phase: 1 | 2) => {
+        // Shared-runtime gate: refuse plugins that target an incompatible
+        // shared-dependency major (see sharedDepsGate).
+        const loadable = entries.filter(passesSharedDependencyGate);
+        if (loadable.length === 0) return;
+        registerPluginLocales(loadable);
+        logger.info(`PluginInitializer: Loading ${label} batch (phase ${phase})`, {
+          count: loadable.length,
+        });
+        const results = await settleInOrder(loadable, (entry, previous) =>
+          loadAndRegister(urlOf(entry), manager, {
+            ...(entry.cssUrl ? { cssUrl: entry.cssUrl } : {}),
+            skipUrlValidation: true,
+            skipPluginNames,
+            registerAfter: previous,
+          }),
+        );
+        results.forEach((result, index) => {
+          const entry = loadable[index];
+          if (!entry) return;
+          if (result.status === "rejected") {
+            logger.error(
+              `PluginInitializer: Failed to load ${label} "${entry.name}" from ${entry.url}`,
+              result.reason instanceof Error ? result.reason : new Error(String(result.reason)),
+            );
+          } else if (result.value.skipped && result.value.plugin) {
+            disabledByOverride.push(result.value.plugin);
+          } else if (!result.value.success) {
+            // The plugin was fetched but loadAndRegister rejected it (e.g. no
+            // default export). Surface it — otherwise the plugin silently never
+            // registers and "why won't my plugin load?" is impossible to debug.
+            logger.warn(`PluginInitializer: ${label} "${entry.name}" failed to load`, {
+              url: entry.url,
+              error: result.value.error,
+            });
+          }
+        });
+      };
+
+    /** The two-phase load of one remote path, with its failures reported. */
+    const loadRemotePath = async <T extends RemoteManifestEntry>(
+      label: string,
       entries: T[],
       loadBatch: (batch: T[], phase: 1 | 2) => Promise<void>,
+      tab: TabSelection,
     ) => {
-      const enabled1 = getEnabledPluginNamespaces(config);
-      const knownConfig = getAppConfigSync(manager, config);
-      const toLoad1 = entries.filter(
-        (entry) =>
-          isConfigEntry(entry) &&
-          matchesEnabledNamespace(entry, enabled1) &&
-          passesRuntimeSwitch(entry, knownConfig),
-      );
-      await loadBatch(toLoad1, 1);
-
-      const loadedUrls = new Set(toLoad1.map((entry) => entry.url));
-      const nextBatch = () => {
-        const mergedRemoteConfig = getAppConfigSync(manager, config);
-        const enabled2 = getEnabledPluginNamespaces(mergedRemoteConfig);
-        return entries.filter(
-          (entry) =>
-            !loadedUrls.has(entry.url) &&
-            matchesEnabledNamespace(entry, enabled2) &&
-            passesRuntimeSwitch(entry, mergedRemoteConfig),
-        );
-      };
-      for (let batch = nextBatch(); batch.length > 0; batch = nextBatch()) {
-        batch.forEach((entry) => loadedUrls.add(entry.url));
-        await loadBatch(batch, 2);
+      const { skipped } = await loadInPhases({
+        entries,
+        readConfig: () => getAppConfigSync(manager, config),
+        loadBatch,
+        tab,
+        onBatchError: (error, batch, phase) => {
+          logger.warn(
+            `PluginInitializer: A ${label} batch failed (phase ${phase}); the next pass goes on`,
+            { error: errorMessage(error), entries: batch.map((entry) => entry.name) },
+          );
+        },
+      });
+      if (skipped.length > 0) {
+        logger.info(`PluginInitializer: ${label} entries not loaded`, {
+          skipped: skipped.map(({ entry, reason }) => ({
+            name: entry.name,
+            namespace: entry.namespace,
+            reason,
+          })),
+        });
       }
     };
 
@@ -254,18 +244,8 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
         const configPlugins = allAvailablePlugins.filter((plugin) =>
           plugin.name.endsWith(":config"),
         );
-
         for (const plugin of configPlugins) {
-          if (plugin && plugin.name) {
-            if (!manager.plugins.has(plugin.name)) {
-              const reg = manager.register(plugin);
-              registeredPluginNames.push(plugin.name);
-              if (reg != null && typeof (reg as Promise<unknown>)?.then === "function") {
-                await reg;
-              }
-            }
-            // Do not re-call initialize() when already registered (avoids duplicate state in Strict Mode)
-          }
+          await registerBundledPlugin(plugin);
         }
 
         // 4. Get merged config from registry (now includes config plugin
@@ -289,129 +269,61 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
         manager.registerObject("app:config", "runtime-config", mergedConfig);
 
         // 5. Get localStorage overrides for plugin enable/disable
-        const overrides = getPluginOverrides();
+        const overrides = readPluginOverrides();
 
-        // 5b. Tab-scoped previews: treated as enabled at every gate below.
-        previewNamespaces = new Set(readPluginPreviews());
-        if (previewNamespaces.size > 0) {
+        // 5b. Tab-scoped previews (treated as enabled at every gate below) and
+        //     pauses (skipped at every gate below).
+        const tab: TabSelection = {
+          previews: new Set(readPluginPreviews()),
+          pauses: new Set(readPluginPauses()),
+        };
+        if (tab.previews.size > 0) {
           logger.info("PluginInitializer: previewing plugins in this tab (sessionStorage)", {
-            namespaces: [...previewNamespaces],
+            namespaces: [...tab.previews],
           });
         }
-        // 5c. Tab-scoped pauses: skipped at every gate below.
-        pausedNamespaces = new Set(readPluginPauses());
-        if (pausedNamespaces.size > 0) {
+        if (tab.pauses.size > 0) {
           logger.info("PluginInitializer: pausing plugins in this tab (sessionStorage)", {
-            namespaces: [...pausedNamespaces],
+            namespaces: [...tab.pauses],
           });
         }
-        const hasOverrides = Object.keys(overrides.overrides).length > 0;
-        if (hasOverrides) {
+        const overrideCount = Object.keys(overrides.overrides).length;
+        if (overrideCount > 0) {
           logger.info("PluginInitializer: Applying plugin overrides from localStorage", {
-            overrideCount: Object.keys(overrides.overrides).length,
+            overrideCount,
           });
         }
 
-        // Build set of plugin names explicitly disabled by the user
-        const disabledNames = new Set<string>();
-        for (const [name, override] of Object.entries(overrides.overrides)) {
-          if (!override.enabled) disabledNames.add(name);
-        }
+        // Plugin names explicitly disabled by the user. On the remote paths
+        // the runtime name is only known once the bundle is fetched, so there
+        // the override skips the registration, not the download.
+        const disabledNames = namesDisabledByOverride(overrides);
 
         // 6. Filter and load remaining plugins with the merged configuration + overrides
         const remainingPlugins = allAvailablePlugins.filter(
           (plugin) => !plugin.name.endsWith(":config"),
         );
-
-        // Build a map of plugins by type for replacement mode conflict handling
-        const pluginsByType = new Map<string, Plugin[]>();
-        remainingPlugins.forEach((plugin) => {
-          const { type } = parsePluginName(plugin.name);
-          const existing = pluginsByType.get(type) || [];
-          pluginsByType.set(type, [...existing, plugin]);
-        });
-
-        // Track which plugins to disable for replacement mode
-        const pluginsToDisable = new Set<string>();
-
-        // First pass: identify plugins to disable in replacement mode
-        for (const [pluginName, override] of Object.entries(overrides.overrides)) {
-          if (override.enabled && override.mode === "replacement") {
-            const { type: enableType, namespace: enableNamespace } = parsePluginName(pluginName);
-
-            // Find conflicting plugins (same type, different namespace)
-            const sameTypePlugins = pluginsByType.get(enableType) || [];
-            for (const conflict of sameTypePlugins) {
-              const { namespace: conflictNamespace } = parsePluginName(conflict.name);
-              if (conflictNamespace !== enableNamespace) {
-                pluginsToDisable.add(conflict.name);
-                logger.info(
-                  `PluginInitializer: Replacement mode - will disable "${conflict.name}" for "${pluginName}"`,
-                );
-              }
-            }
-          }
-        }
-
-        const mergedEnabledNamespaces = getEnabledPluginNamespaces(mergedConfig);
+        const replaced = namesReplacedByOverride(
+          overrides,
+          remainingPlugins.map((plugin) => plugin.name),
+        );
 
         for (const plugin of remainingPlugins) {
-          if (plugin && plugin.name) {
-            const [pluginNamespace] = plugin.name.split(":");
-
-            // A tab-scoped pause wins over everything below, a local override included.
-            if (pluginNamespace && pausedNamespaces.has(pluginNamespace)) {
-              logger.info(`PluginInitializer: Skipping "${plugin.name}" - paused in this tab`);
-              continue;
-            }
-
-            // Check for localStorage override first
-            const override = overrides.overrides[plugin.name];
-
-            // Check if this plugin should be disabled due to replacement mode
-            if (pluginsToDisable.has(plugin.name)) {
-              logger.info(`PluginInitializer: Skipping "${plugin.name}" - disabled by replacement mode`);
-              continue;
-            }
-
-            // If there's an explicit override, use it
-            if (override !== undefined) {
-              if (override.enabled) {
-                if (!manager.plugins.has(plugin.name)) {
-                  const reg = manager.register(plugin);
-                  registeredPluginNames.push(plugin.name);
-                  if (reg != null && typeof (reg as Promise<unknown>)?.then === "function") {
-                    await reg;
-                  }
-                  logger.info(`PluginInitializer: Loaded "${plugin.name}" via override (${override.mode} mode)`);
-                }
-              } else {
-                logger.info(`PluginInitializer: Skipping "${plugin.name}" - disabled by override`);
-              }
-              continue;
-            }
-
-            // No override - apply the two-level config gate:
-            //   1. Namespace must be in `app.enabledPlugins` (ship filter).
-            //   2. Plugin slice must not be disabled via
-            //      `config.plugins[<ns>].enabled === false` (runtime switch).
-            const namespaceEnabled = matchesEnabledNamespace(
-              { namespace: pluginNamespace },
-              mergedEnabledNamespaces,
-            );
-            if (!namespaceEnabled) continue;
-
-            if (!passesRuntimeSwitch({ namespace: pluginNamespace }, mergedConfig)) continue;
-
-            if (!manager.plugins.has(plugin.name)) {
-              const reg = manager.register(plugin);
-              registeredPluginNames.push(plugin.name);
-              if (reg != null && typeof (reg as Promise<unknown>)?.then === "function") {
-                await reg;
-              }
-            }
-            // Do not re-call initialize() when already registered (avoids duplicate
-            // app/sidebar registration and re-loading remote plugins in Strict Mode)
+          const decision = decideBundledPlugin(plugin.name, {
+            config: mergedConfig,
+            tab,
+            overrides,
+            replaced,
+          });
+          if (!decision.load) {
+            const by = decision.reason === "replaced" ? ` by "${replaced.get(plugin.name)}"` : "";
+            logger.info(`PluginInitializer: Skipping "${plugin.name}" (${decision.reason}${by})`);
+            continue;
+          }
+          const alreadyRegistered = manager.plugins.has(plugin.name);
+          await registerBundledPlugin(plugin);
+          if (decision.via === "override" && !alreadyRegistered) {
+            logger.info(`PluginInitializer: Loaded "${plugin.name}" via override (${decision.mode} mode)`);
           }
         }
 
@@ -438,55 +350,16 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
                 replacedScopes: [...replacedJarScopes],
               });
             }
-
-            const loadBatch = async (
-              entries: typeof jarPluginsToConsider,
-              phase: 1 | 2,
-            ) => {
-              if (entries.length === 0) return;
-              // Shared-runtime gate: refuse JAR plugins that target an
-              // incompatible shared-dependency major (see sharedDepsGate).
-              const loadable = entries.filter(passesSharedDependencyGate);
-              if (loadable.length === 0) return;
-              registerPluginLocales(loadable);
-              logger.info(`PluginInitializer: Loading JAR plugin(s) from backend (phase ${phase})`, {
-                count: loadable.length,
-              });
-              const results = await Promise.allSettled(
-                loadable.map((jarPlugin) =>
-                  loadAndRegister(jarPlugin.url, manager, {
-                    ...(jarPlugin.cssUrl ? { cssUrl: jarPlugin.cssUrl } : {}),
-                    skipUrlValidation: true,
-                    skipPluginNames: disabledNames,
-                  }),
-                ),
-              );
-              results.forEach((result, index) => {
-                const jarPlugin = loadable[index];
-                if (!jarPlugin) return;
-                if (result.status === "rejected") {
-                  logger.error(
-                    `PluginInitializer: Failed to load JAR plugin "${jarPlugin.name}" from ${jarPlugin.url}`,
-                    result.reason instanceof Error
-                      ? result.reason
-                      : new Error(String(result.reason)),
-                  );
-                } else if (result.status === "fulfilled" && result.value.skipped && result.value.plugin) {
-                  disabledByOverride.push(result.value.plugin);
-                } else if (result.status === "fulfilled" && !result.value.success) {
-                  logger.warn(
-                    `PluginInitializer: JAR plugin "${jarPlugin.name}" failed to load`,
-                    { error: result.value.error },
-                  );
-                }
-              });
-            };
-
-            await loadInPhases(jarPluginsToConsider, loadBatch);
+            await loadRemotePath(
+              "JAR plugin",
+              jarPluginsToConsider,
+              remoteBatchLoader("JAR plugin", (entry) => entry.url, disabledNames),
+              tab,
+            );
           }
         } catch (error) {
-          logger.debug("PluginInitializer: JAR plugins not available or failed", {
-            error: error instanceof Error ? error.message : String(error),
+          logger.warn("PluginInitializer: Loading JAR plugins failed", {
+            error: errorMessage(error),
           });
         }
 
@@ -496,57 +369,17 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
         // switched a slice off) and load remaining .local-plugins (e.g. org-a, org-b).
         try {
           const localManifest = await loadLocalPluginsManifest();
-          if (localManifest.length === 0) {
-            // skip
-          } else {
-            const loadBatch = async (entries: typeof localManifest, phase: 1 | 2) => {
-              if (entries.length === 0) return;
-              // Shared-runtime gate (mirrors the JAR + marketplace paths).
-              const loadable = entries.filter(passesSharedDependencyGate);
-              if (loadable.length === 0) return;
-              registerPluginLocales(loadable);
-              logger.info(`PluginInitializer: Loading .local-plugins (phase ${phase})`, {
-                count: loadable.length,
-              });
-              const results = await Promise.allSettled(
-                loadable.map((entry) =>
-                  loadAndRegister(getLocalPluginFullUrl(entry), manager, {
-                    ...(entry.cssUrl ? { cssUrl: entry.cssUrl } : {}),
-                    skipUrlValidation: true,
-                    skipPluginNames: disabledNames,
-                  }),
-                ),
-              );
-              results.forEach((result, index) => {
-                const entry = loadable[index];
-                if (!entry) return;
-                if (result.status === "rejected") {
-                  logger.error(
-                    `PluginInitializer: Failed to load .local-plugins "${entry.name}" from ${entry.url}`,
-                    result.reason instanceof Error
-                      ? result.reason
-                      : new Error(String(result.reason)),
-                  );
-                } else if (result.status === "fulfilled" && result.value.skipped && result.value.plugin) {
-                  disabledByOverride.push(result.value.plugin);
-                } else if (result.status === "fulfilled" && !result.value.success) {
-                  // The plugin was fetched but loadAndRegister rejected it
-                  // (e.g. no default export). Surface it — otherwise the
-                  // plugin silently never registers and "why won't my plugin
-                  // load?" is impossible to debug.
-                  logger.warn(
-                    `PluginInitializer: .local-plugins "${entry.name}" failed to load`,
-                    { url: entry.url, error: result.value.error },
-                  );
-                }
-              });
-            };
-
-            await loadInPhases(localManifest, loadBatch);
+          if (localManifest.length > 0) {
+            await loadRemotePath(
+              ".local-plugins",
+              localManifest,
+              remoteBatchLoader(".local-plugins", getLocalPluginFullUrl, disabledNames),
+              tab,
+            );
           }
         } catch (error) {
-          logger.debug("PluginInitializer: .local-plugins manifest not available or failed", {
-            error: error instanceof Error ? error.message : String(error),
+          logger.warn("PluginInitializer: Loading .local-plugins failed", {
+            error: errorMessage(error),
           });
         }
 
@@ -573,18 +406,10 @@ export const PluginInitializer: React.FC<PluginInitializerProps> = ({ children, 
       }
     };
 
-    const promise = initializePlugins();
-    initPromiseRef.current = promise;
-    void promise;
+    loadsInFlight.set(manager, initializePlugins());
 
     return () => {
       didUnmount = true;
-      // Reset only after a delay so React Strict Mode's second effect run still
-      // sees initializingRef.current === true and skips (avoids duplicate routes/plugins)
-      const resetDelayMs = 150;
-      setTimeout(() => {
-        initializingRef.current = false;
-      }, resetDelayMs);
     };
   }, [manager, config]); // Removed pluginsReady to prevent dependency loop
 

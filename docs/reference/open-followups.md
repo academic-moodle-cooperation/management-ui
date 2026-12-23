@@ -121,16 +121,11 @@ The Shared Runtime Dependencies contract (`@oc-mui/plugin-system`'s `SHARED_RUNT
 
 - **When to revisit**: the JAR residual when the backend `plugins.json` producer is next touched (Opencast-side); the table drift at the next `@oc-mui/plugin-system` major.
 
-### 5.4 Deep-link return after SSO login
+### 5.4 ✅ Done — Deep-link return after SSO login
 
-The shell-native password-login form returns the user to the exact route they first requested (it owns the post-login navigation). The **SSO** path can't: `createLoginRoute` redirects to `auth.loginUrl` verbatim, and the IdP returns the user to whatever return target is encoded in that URL (Shibboleth `target=`, OIDC `redirect_uri`, …) — typically the static app root, not the deep route.
+The shell-native password-login form always returned the user to the exact route they first requested. The **SSO** path could not: `createLoginRoute` redirects to `auth.loginUrl` verbatim, and the IdP returns the user to the return target encoded in that URL, typically the app root.
 
-To support deep-link return after SSO we'd need to inject the attempted path into the IdP's return param, which means knowing **which param** each IdP uses. Options:
-
-- Add an optional `auth.loginRedirectParam` (e.g. `"target"`) to the config schema (additive → minor); when set, `createLoginRoute` appends `&<param>=<encoded attempted path>` to `loginUrl`.
-- Or leave it as-is — landing on the app root after SSO is acceptable for most deployments.
-
-- **When to revisit**: only if an org asks for exact-route return after SSO. Detail: SSO branch of [`packages/router/src/auth/createAuthRoutes.tsx`](../../packages/router/src/auth/createAuthRoutes.tsx).
+✅ **Done.** Instead of an IdP-specific return parameter, the login route remembers the requested path in `sessionStorage` before the hand-off, and `AuthInitializer` goes on to it on the first signed-in load (only paths inside the app, at most 10 minutes old, used once). See [`returnTarget.ts`](../../packages/router/src/auth/returnTarget.ts). An optional `auth.loginRedirectParam` that hands the path to the IdP itself stays possible if a deployment needs it across tabs.
 
 ### 5.5 ✅ Done — Auth-error screen no longer dumps the raw GraphQL error
 
@@ -174,7 +169,7 @@ These showed up during phase work and are explicitly **not** going to be fixed i
 Each `.local-plugins/<org>/` is its own git repository (gitignored from this monorepo). Two repo-internal updates land on those repos as a consequence of work that's already merged here:
 
 - **Phase 6b namespace rename — urgent.** Every `package.json` `dependencies` / `devDependencies` entry that references `@workspace/<name>` must be rewritten to `@oc-mui/<name>`, plus every import statement. Once an org pulls Management UI past PR #130, `pnpm install` from inside their `.local-plugins/<org>/` repo will fail until they rename — the main repo no longer publishes `@workspace/*` workspace identifiers. The same rewrite the main repo took works there too: `rg --hidden -l "@workspace/" | xargs perl -pi -e 's|\@workspace/|\@oc-mui/|g'`.
-- **Phase 2b `pluginNamespace` cutover — graceful.** Older configs that still use the `pluginNamespace` key keep working only because the shell silently ignores the field; they're not surfacing as an error, but they're also not effective. Migrate at leisure to the `app.enabledPlugins` + `config.plugins[id].enabled` split documented in [`docs/reference/configuration.md`](./configuration.md).
+- **Phase 2b `pluginNamespace` cutover — graceful.** Older configs that still use the `pluginNamespace` key keep working only because the shell silently ignores the field; they're not surfacing as an error, but they're also not effective. Migrate at leisure to the `app.enabledPlugins` + `config.plugins[<namespace>].enabled` split documented in [`docs/reference/configuration.md`](./configuration.md).
 
 Both updates are explicitly out of scope for the main repo — each org owns the rename in its own repo and on its own timeline.
 
@@ -385,3 +380,15 @@ once the cause is narrowed down.
 The JAR-plugin list is served at `/management-tool/ui/config/plugins.json`, the last functional reference to the product's old name (the Maven module identity was renamed in #220). The path is hardcoded in four places that have to change together: the backend endpoint ([`PluginEndpoint.java`](../../backend/management-config/src/main/java/org/opencastproject/management/ui/config/rest/PluginEndpoint.java): `@Path` and `opencast.service.path`), the shell's [`jarPluginLoader.ts`](../../apps/shell/src/services/jarPluginLoader.ts) (`PLUGINS_JSON_PATH`), `@oc-mui/ui-config`'s `productionAppPluginUrl` default, and the dev proxy in `@oc-mui/vite-config`. There is no redirect, so the rename breaks every deployed `config.json` that names the old path and needs backend, frontend and deployment config to flip in one coordinated release — a cosmetic gain for a breaking cost.
 
 **When to revisit:** the next breaking window — the first release line for a new Opencast major on which config compatibility may be broken (2.0 / OC 21 at the earliest). Whoever cuts that line: [#221](https://github.com/academic-moodle-cooperation/management-ui/issues/221) has the full file list (incl. the E2E mocks, specs and docs that name the path) and the migration notes.
+
+## 13. Plugin load paths: open decisions
+
+**Status:** open (2026-12-18), waiting for decisions. The review of the two-phase load (#536) found inconsistencies between the bundled, JAR and `.local-plugins` paths; the robustness part is done ([#538](https://github.com/academic-moodle-cooperation/management-ui/issues/538), [#539](https://github.com/academic-moodle-cooperation/management-ui/issues/539), [#541](https://github.com/academic-moodle-cooperation/management-ui/issues/541)) and the behaviour as it stands is documented in [Configuration model → Ship filter and runtime switch](./configuration.md#ship-filter-enabledplugins-and-runtime-switch-enabled) and [→ Local overrides](./configuration.md#local-overrides). What is left would change which plugins load, so each needs a decision first ([#540](https://github.com/academic-moodle-cooperation/management-ui/issues/540)):
+
+- **JAR entry without a namespace.** An empty or missing `namespace` in `plugins.json` bypasses both config switches. Options: keep that, or gate such an entry by the prefix of the name its module gives itself (only known after the fetch).
+- **`.local-plugins` namespace.** The folder name counts, not the `namespace` in the plugin's `plugin.json`, and the folder `config` marks a config plugin. Taking `plugin.json` instead would align the path with JAR entries but changes what loads where the two differ.
+- **Local overrides on the remote paths.** A disabling override fetches the bundle before it skips it, an enabling one does nothing, `replacement` mode is ignored. Applying overrides before the fetch needs the runtime plugin name in the manifest; letting an enabling override pass the config switches would match the bundled path.
+- **`replacesJarScopes` in dev.** The JAR entries a local plugin replaces are dropped before any gate runs, so switching that local plugin off leaves neither loaded.
+- **id ≠ namespace.** For a plugin whose `id` differs from its namespace (`admin-marketplace` / `admin`), the switch sits in another slice than its settings.
+- **No timeout on an async `initialize()`.** The loader now waits for it, on every path; a plugin whose `initialize()` never settles holds the page load.
+- **Half an overlay after a throw.** A plugin whose `initialize()` throws part-way keeps the objects it registered before the throw; there is no rollback.

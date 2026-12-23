@@ -10,6 +10,8 @@ import type { MuiGetSeriesByIdInputFieldsQuery } from "@oc-mui/query";
 import { Button, toast } from "@oc-mui/ui/components";
 import { normalizeMetadataObject } from "@oc-mui/utils";
 
+import { isSeriesTitleTooLong } from "../seriesTitle";
+
 type SeriesUpdateData = {
   [T: string]: string | string[];
 };
@@ -169,6 +171,12 @@ const SeriesInfoFooter = ({
       title: metadataWithTitle.title || "",
       ...pickAcceptedFields(restMetadata, acceptedFields),
     };
+
+    // Opencast would cut the title at 255 characters and save the rest silently (#584).
+    if (isSeriesTitleTooLong(String(finalMetadata.title))) {
+      toast.error(t("series:seriesTable.notification.titleTooLong"));
+      return;
+    }
 
     // IMPORTANT: Validate the merged metadata BEFORE normalization, because normalizeMetadataObject removes empty values
     // but we need to validate that required fields are not empty

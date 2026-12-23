@@ -4,6 +4,7 @@ import { useGetCurrentUser } from "@oc-mui/query";
 
 import { useAuth } from "./AuthContext";
 import { isAuthenticationError } from "./isAuthenticationError";
+import { takeReturnTarget } from "./returnTarget";
 
 /**
  * AuthInitializer component that automatically fetches user data
@@ -27,6 +28,21 @@ export const AuthInitializer: React.FC<{ children: React.ReactNode }> = ({ child
       // Don't clear user data for network/server errors - user might still be logged in
     }
   }, [userData, isLoading, error, setUser]);
+
+  // Back from an external identity provider: go to the page the user asked
+  // for before the sign-in (remembered by the login route), once.
+  useEffect(() => {
+    if (isLoading || error || !userData) return;
+    const user = userData.currentUser;
+    const signedIn = Boolean(
+      user && user.userRole !== "ROLE_USER_ANONYMOUS" && user.username !== "anonymous",
+    );
+    if (!signedIn) return;
+    const target = takeReturnTarget();
+    if (target && target !== window.location.pathname + window.location.search) {
+      window.location.replace(target);
+    }
+  }, [userData, isLoading, error]);
 
   // Render children immediately - authentication state will update asynchronously
   return <>{children}</>;

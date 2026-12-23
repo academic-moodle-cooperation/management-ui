@@ -18,13 +18,13 @@ The number under **Videos** is a link: it opens the video list limited to that s
 2. **Create new series** opens. If your deployment offers several kinds of series, **New series** first asks which kind you want; pick one, and **Back** returns to that choice.
 3. In the standard form, fill in **Title** — the only required field, marked with `*`.
 4. Optionally add Description, Language, License, Contributors, Organizer, Publisher, Subject, and Rightsholder. The multi-value boxes take several entries, separated by commas or new lines.
-5. Click **Create**. **Series created** confirms it; **Failed to create series** means nothing was saved.
+5. Click **Create**. **Series created** confirms it; **Failed to create series** means nothing was saved. The same 255-character limit applies to the title here.
 
 Which optional fields appear depends on what your Opencast accepts, so your dialog may be shorter than the list above.
 
 ## Edit a series
 
-Click a row to open **Series Info**, then **Edit**, then the pencil beside a field, then **Save** — the [same pattern as for a video](./edit-metadata.md), with the same rules: Save stays greyed out until something changes, a failed save keeps your edit, and Cancel discards it. The pencil in a row's **Actions** column opens the panel already in edit mode.
+Click a row to open **Series Info**, then **Edit**, then the pencil beside a field, then **Save** — the [same pattern as for a video](./edit-metadata.md), with the same rules: Save stays greyed out until something changes, a failed save keeps your edit, and Cancel discards it. A title can be at most 255 characters long: a longer one is not saved, and a message asks you to shorten it, moving extra detail to **Description** if needed. Opencast would otherwise cut it off without notice. The pencil in a row's **Actions** column opens the panel already in edit mode.
 
 **Series ID** and **Organizer** are read-only by default; [the field reference](./field-reference.md) lists them all.
 

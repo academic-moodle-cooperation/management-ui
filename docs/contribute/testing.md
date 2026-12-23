@@ -233,8 +233,11 @@ scripts next to it capture it, dump its computed values and check whether a
 caller's class wins, in Chromium, Firefox and WebKit. A pull request that
 changes how a base component gets its look compares a run on the base branch
 with a run on its own branch. That comparison is not part of `pnpm verify`: it
-compares two commits, it does not assert against a stored baseline. The
-procedure is on its own page: [Proving the look is unchanged](./visual-proof.md).
+compares two commits, it does not assert against a stored baseline. With
+`--plugin-pages` it also covers pages of the in-tree plugins
+(`tests/plugin-pages/`, `playwright.plugin-pages.config.ts`): buttons as a
+plugin writes them, next to their neighbours. The procedure is on its own page:
+[Proving the look is unchanged](./visual-proof.md).
 
 One measurement of the gallery needs no baseline and is part of `pnpm verify`
 and of CI: `pnpm check:roles` builds the gallery and measures in Chromium that

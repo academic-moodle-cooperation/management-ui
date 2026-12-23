@@ -66,7 +66,8 @@
     "notification": {
       "changesSaved": "Änderungen wurden gespeichert",
       "changesFailed": "Änderungen konnten nicht gespeichert werden",
-      "fieldRequiredEmpty": "Leeres Pflichtfeld"
+      "fieldRequiredEmpty": "Leeres Pflichtfeld",
+      "titleTooLong": "Ihr Serientitel ist zu lang. Bitte kürzen Sie den Titel und verwenden optional das Feld 'Beschreibung' für die Eingabe weiterer Informationen."
     }
   },
   "noSeriesAvailable": {

@@ -106,6 +106,90 @@ describe("PluginManager", () => {
 
       expect(manager.plugins.size).toBe(1);
     });
+
+    it("resets the plugin context when initialize() throws", () => {
+      const failing: Plugin = {
+        name: "broken:config",
+        version: "1.0.0",
+        initialize: () => {
+          throw new Error("boom");
+        },
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      };
+
+      expect(() => manager.register(failing)).toThrow("boom");
+
+      expect(manager.currentPlugin).toBeUndefined();
+      expect(manager.plugins.has("broken:config")).toBe(false);
+      expect(failing.activate).not.toHaveBeenCalled();
+    });
+
+    it("does not lend a failed plugin's name to the next registration", () => {
+      manager.register(createObjectRegistryPlugin());
+      const failing: Plugin = {
+        name: "broken:config",
+        version: "1.0.0",
+        initialize: () => {
+          throw new Error("boom");
+        },
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      };
+      expect(() => manager.register(failing)).toThrow();
+
+      // Outside any initialize(), an un-namespaced id gets the "unknown" prefix,
+      // not the failed plugin's name.
+      manager.registerObject("app:config", "overlay", { value: 1 });
+      expect(manager.getObject("app:config", "unknown:overlay")).toEqual({ value: 1 });
+      expect(manager.getObject("app:config", "broken:config:overlay")).toBeNull();
+    });
+
+    it("restores the outer plugin's context after a nested registration", () => {
+      manager.register(createObjectRegistryPlugin());
+      const inner: Plugin = {
+        name: "inner:app",
+        version: "1.0.0",
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      };
+      const outer: Plugin = {
+        name: "outer:app",
+        version: "1.0.0",
+        initialize: (m) => {
+          m.register(inner);
+          m.registerObject("app:config", "after-inner", { value: 2 });
+        },
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      };
+
+      manager.register(outer);
+
+      expect(manager.getObject("app:config", "outer:app:after-inner")).toEqual({ value: 2 });
+      expect(manager.currentPlugin).toBeUndefined();
+    });
+
+    it("returns the promise of an async initialize() so the caller can await it", async () => {
+      let resolveInit: () => void = () => {};
+      const plugin: Plugin = {
+        name: "async:config",
+        version: "1.0.0",
+        initialize: () =>
+          new Promise<void>((resolve) => {
+            resolveInit = resolve;
+          }),
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      };
+
+      const result = manager.register(plugin);
+
+      expect(result).toBeInstanceOf(Promise);
+      expect(manager.currentPlugin).toBeUndefined();
+      resolveInit();
+      await expect(result).resolves.toBeUndefined();
+    });
   });
 
   describe("deregister", () => {

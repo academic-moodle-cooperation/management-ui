@@ -31,6 +31,8 @@ import {
   toast,
 } from "@oc-mui/ui/components";
 
+import { isSeriesTitleTooLong } from "../seriesTitle";
+
 interface CreateSeriesFormState {
   title: string;
   description: string;
@@ -257,6 +259,10 @@ export const DefaultCreateSeriesVariant = ({
     const normalizedTitle = formState.title.trim();
     if (!normalizedTitle) {
       toast.error(t("series:seriesTable.createSeries.validation.titleRequired"));
+      return;
+    }
+    if (isSeriesTitleTooLong(normalizedTitle)) {
+      toast.error(t("series:seriesTable.notification.titleTooLong"));
       return;
     }
 

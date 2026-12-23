@@ -66,7 +66,8 @@
     "notification": {
       "changesSaved": "Changes have been saved!",
       "changesFailed": "Changes failed to save!",
-      "fieldRequiredEmpty": "Required field is empty"
+      "fieldRequiredEmpty": "Required field is empty",
+      "titleTooLong": "Your series title is too long. Please shorten the title and optionally use the 'Description' field to provide additional information."
     }
   },
   "noSeriesAvailable": {
