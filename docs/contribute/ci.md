@@ -42,7 +42,11 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 
 ### `Changeset` ([`.github/workflows/changeset.yml`](../../.github/workflows/changeset.yml))
 
-`pnpm changeset:status` against the PR's base branch. Fails if a versioned package is touched without a changeset. Skipped when the PR's head is a release line (`r/**`): forward and closing merges carry version bumps whose changesets the release already consumed.
+`pnpm changeset:status` against the PR's base branch. Fails if a versioned package is touched without a changeset — the Java backend included (`backend/` is the private package `@oc-mui/product`). A second step fails if the shell (`apps/shell/`, an app `changeset status` ignores) changed and the PR adds no changeset. Skipped when the PR's head is a release line (`r/**`): forward and closing merges carry version bumps whose changesets the release already consumed.
+
+### `JARs` ([`.github/workflows/jars.yml`](../../.github/workflows/jars.yml))
+
+Three jobs, no secrets. **Release tooling** runs the unit tests of `scripts/release` (`pnpm test:release`: the version rule, the product changelog, the release plan and its recovery cases) and checks that the poms are in development state for `VERSION` (`pnpm line:check`). **Build** runs `./mvnw verify` twice: on the poms as committed (development state, against Opencast `<major>-SNAPSHOT`), and stamped the way the release stamps them (against the released Opencast `MAJOR.MINOR`). The release build is then deployed into a local directory and checked file by file — that is what proves `mvn deploy` goes to the configured repository and uploads what the release expects — and its JARs are attached to the run for 14 days. Docs-only changes skip the workflow. See [`release.md` → Cutting a release](./release.md#cutting-a-release).
 
 ## Reproducing failures
 
@@ -53,7 +57,8 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 | `contract` | `pnpm test:contract` |
 | `api-check` | `pnpm api-check` — inspect `git diff packages/*/etc/*.api.md` |
 | `e2e` | `pnpm test:e2e` |
-| `Changeset` | `pnpm changeset:status` |
+| `Changeset` | `pnpm changeset:status`; `node scripts/release/check-product-changeset.mjs origin/develop` |
+| `JARs` | `pnpm test:release`, `pnpm line:check`, `./mvnw verify`; the release build: `node scripts/update-maven-versions.mjs --release && ./mvnw clean verify`, then `pnpm line:derive` |
 
 ## API-check failures specifically
 
