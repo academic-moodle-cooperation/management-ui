@@ -1,6 +1,6 @@
 {
   "name": "@oc-mui/product",
-  "version": "20.9.0",
+  "version": "20.9.1",
   "private": true,
   "description": "The Management UI as a product: the Java backend bundles and the shell application. Never published to npm; it exists so that backend and shell changes carry a changeset and reach the product changelog (CHANGELOG-<major>.md). Its version is VERSION, written by scripts/release/product-release.mjs.",
   "license": "ECL-2.0"

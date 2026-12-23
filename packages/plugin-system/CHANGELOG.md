@@ -1,5 +1,11 @@
 # @oc-mui/plugin-system
 
+## 2.0.0
+
+### Major Changes
+
+- 81024ff: Removed `foo`.
+
 ## 1.4.1
 
 ### Patch Changes

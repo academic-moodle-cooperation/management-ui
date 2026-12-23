@@ -1,5 +1,16 @@
 # @oc-mui/plugins
 
+## 1.0.8
+
+### Patch Changes
+
+- @oc-mui/plugin-admin-marketplace@1.2.5
+  - @oc-mui/plugin-core@1.2.2
+  - @oc-mui/plugin-core-episodes@1.4.1
+  - @oc-mui/plugin-core-series@1.3.2
+  - @oc-mui/plugin-core-upload@1.1.7
+  - @oc-mui/plugin-example@1.0.7
+
 ## 1.0.7
 
 ### Patch Changes

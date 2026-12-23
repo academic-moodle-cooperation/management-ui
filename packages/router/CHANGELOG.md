@@ -1,5 +1,11 @@
 # @oc-mui/router
 
+## 1.1.6
+
+### Patch Changes
+
+- @oc-mui/query@2.2.1
+
 ## 1.1.5
 
 ### Patch Changes

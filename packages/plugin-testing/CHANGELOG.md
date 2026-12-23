@@ -1,5 +1,12 @@
 # @oc-mui/plugin-testing
 
+## 1.0.7
+
+### Patch Changes
+
+- Updated dependencies [81024ff]
+  - @oc-mui/plugin-system@2.0.0
+
 ## 1.0.6
 
 ### Patch Changes

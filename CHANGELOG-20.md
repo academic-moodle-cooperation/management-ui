@@ -11,6 +11,45 @@ This file is written by the Version Packages PR (`scripts/release/product-releas
 Releases before 20.9.0 are described in their
 [GitHub Releases](https://github.com/academic-moodle-cooperation/management-ui/releases).
 
+## 20.9.1
+
+Built for Opencast 20.9 · Plugin API 1.2.0
+
+### Breaking for plugins
+
+Plugins built against the previous major must be rebuilt, and may need changes, before they load on this version.
+
+- `@oc-mui/plugin-system` 1.4.1 → 2.0.0
+  - Removed `foo`.
+
+### Product
+
+- **Breaking:** Removed `foo`.
+
+### Package versions
+
+Published to npm:
+
+- `@oc-mui/app-runtime` 1.0.6 → 1.0.7
+- `@oc-mui/plugin-core` 1.2.1 → 1.2.2
+- `@oc-mui/plugin-system` 1.4.1 → 2.0.0
+- `@oc-mui/plugin-testing` 1.0.6 → 1.0.7
+- `@oc-mui/query` 2.2.0 → 2.2.1
+- `@oc-mui/router` 1.1.5 → 1.1.6
+- `@oc-mui/ui` 2.2.0 → 2.2.1
+
+Bundled with the application:
+
+- `@oc-mui/plugin-admin-marketplace` 1.2.4 → 1.2.5
+- `@oc-mui/plugin-admin-marketplace-v2` 0.2.1 → 0.2.2
+- `@oc-mui/plugin-core-episodes` 1.4.0 → 1.4.1
+- `@oc-mui/plugin-core-series` 1.3.1 → 1.3.2
+- `@oc-mui/plugin-core-upload` 1.1.6 → 1.1.7
+- `@oc-mui/plugin-example` 1.0.6 → 1.0.7
+- `@oc-mui/plugins` 1.0.7 → 1.0.8
+- `@oc-mui/providers` 4.0.3 → 4.0.4
+- `@oc-mui/remote-plugin-loader` 1.4.0 → 1.4.1
+
 ## 20.9.0
 
 Built for Opencast 20.9 · Plugin API 1.2.0

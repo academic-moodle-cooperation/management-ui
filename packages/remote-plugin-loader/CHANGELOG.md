@@ -1,5 +1,12 @@
 # @oc-mui/remote-plugin-loader
 
+## 1.4.1
+
+### Patch Changes
+
+- Updated dependencies [81024ff]
+  - @oc-mui/plugin-system@2.0.0
+
 ## 1.4.0
 
 ### Minor Changes

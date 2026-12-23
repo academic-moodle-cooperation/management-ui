@@ -1,5 +1,15 @@
 # @oc-mui/plugin-admin-marketplace
 
+## 1.2.5
+
+### Patch Changes
+
+- Updated dependencies [81024ff]
+  - @oc-mui/plugin-system@2.0.0
+  - @oc-mui/query@2.2.1
+  - @oc-mui/remote-plugin-loader@1.4.1
+  - @oc-mui/ui@2.2.1
+
 ## 1.2.4
 
 ### Patch Changes
