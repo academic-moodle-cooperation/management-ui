@@ -482,6 +482,14 @@ test("upsertSection keeps `$` sequences of a replaced section literal", () => {
   assert.doesNotMatch(second, /old/);
 });
 
+test("a changeset that names only an ignored app is not pending", () => {
+  const shell = parseChangeset('---\n"shell": patch\n---\n\nx\n');
+  assert.equal(hasReleasingChangeset([shell], ["shell", "playground"]), false);
+  assert.equal(hasReleasingChangeset([shell]), true);
+  const both = parseChangeset('---\n"shell": patch\n"@oc-mui/product": patch\n---\n\nx\n');
+  assert.equal(hasReleasingChangeset([both], ["shell", "playground"]), true);
+});
+
 test("only a changeset that names a package is pending", () => {
   assert.equal(hasReleasingChangeset([]), false);
   assert.equal(hasReleasingChangeset([parseChangeset("---\n---\n")]), false);

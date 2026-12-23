@@ -133,7 +133,8 @@ jobs:
           # Only changesets that release something count: an empty one (no
           # package in its front matter) opens no Version PR, so it must not
           # hold the release leg back either. It is consumed by the next Version PR.
-          echo "pending=$(node scripts/release/product-release.mjs pending)" >> "$GITHUB_OUTPUT"
+          PENDING="$(node scripts/release/product-release.mjs pending)"
+          echo "pending=${PENDING}" >> "$GITHUB_OUTPUT"
 
       - name: Changeset guards
         # Three checks on this line's own history since its last release

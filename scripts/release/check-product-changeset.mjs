@@ -11,6 +11,9 @@
 //   node scripts/release/check-product-changeset.mjs origin/develop
 
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+import { parseChangeset } from "./lib.mjs";
 
 const base = process.argv[2];
 if (!base) {
@@ -28,6 +31,27 @@ const shell = diff("ACMRD").filter((f) => f.startsWith("apps/shell/") && !ignore
 const changesets = diff("A").filter(
   (f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"),
 );
+
+// A changeset must not name a package on the Changesets ignore list (the shell
+// app): `changeset version` never consumes such a file, so it would stay pending
+// for good. Shell notes go to @oc-mui/product.
+const ignore = JSON.parse(readFileSync(".changeset/config.json", "utf8")).ignore ?? [];
+const wrong = [];
+for (const file of changesets) {
+  const named = parseChangeset(readFileSync(file, "utf8")).releases.map((r) => r.name);
+  const bad = named.filter((n) => ignore.includes(n));
+  if (bad.length > 0) wrong.push(`${file}: ${bad.join(", ")}`);
+}
+if (wrong.length > 0) {
+  console.error(
+    "These changesets name a package that is never released (an app on the ignore list):",
+  );
+  for (const w of wrong) console.error(`  ${w}`);
+  console.error(
+    "\nName @oc-mui/product instead (docs/contribute/release.md -> Product changesets).",
+  );
+  process.exit(1);
+}
 
 if (shell.length > 0 && changesets.length === 0) {
   console.error("The shell application changed, but this pull request adds no changeset:");

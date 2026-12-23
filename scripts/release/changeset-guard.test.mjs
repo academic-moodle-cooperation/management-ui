@@ -25,8 +25,10 @@ function world() {
       cwd: dir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      // Without the caller's GIT_* (GIT_DIR in a hook would redirect every
+      // command of this test into the real repository).
       env: {
-        ...process.env,
+        ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))),
         GIT_AUTHOR_NAME: "t",
         GIT_AUTHOR_EMAIL: "t@example.invalid",
         GIT_COMMITTER_NAME: "t",
@@ -100,20 +102,28 @@ function world() {
       git("tag", `v${version}`);
       w.on(line);
     },
-    /** What the workflow would report on a push to `line`. */
+    /** What the workflow would report on a push to `line` (the newest line is the highest r/NN.x). */
     guard: (line, { pending = false } = {}) => {
       w.on(line);
-      const major = line.slice(2, -2);
-      const newest = major === "20";
-      const base = baseOf(dir, major);
-      const { consumed, lost } = deletedChangesets(dir, major, base);
+      const major = Number(line.slice(2, -2));
+      const majors = git("branch", "--format=%(refname:short)")
+        .split("\n")
+        .map((b) => /^r\/(\d+)\.x$/.exec(b)?.[1])
+        .filter(Boolean)
+        .map(Number);
+      const newest = major === Math.max(...majors);
+      const base = baseOf(dir, String(major));
+      const { consumed, lost } = deletedChangesets(dir, String(major), base);
+      const missing = [];
+      if (!newest && !pending) {
+        for (const m of majors.filter((n) => n > major)) {
+          missing.push(...unreached(dir, consumed, `r/${m}.x`).map((u) => u.file.slice(11, -3)));
+        }
+      }
       return {
         lost: lost.map((l) => l.file.slice(11, -3)).sort(),
-        unreached:
-          newest || pending
-            ? []
-            : unreached(dir, consumed, "r/20.x").map((u) => u.file.slice(11, -3)),
-        bumped: newest ? bumpedWithoutRelease(dir, major, base).length : 0,
+        unreached: [...new Set(missing)].sort(),
+        bumped: newest && !pending ? bumpedWithoutRelease(dir, String(major), base).length : 0,
       };
     },
     done: () => rmSync(dir, { recursive: true, force: true }),
@@ -210,14 +220,23 @@ test("forward-merging a released older line before the newer line's Version PR l
     w.versionPr("r/19.x");
     w.on("r/20.x");
     w.merge("r/19.x"); // wrong: 20's Version PR had to come first
-    assert.deepEqual(w.guard("r/20.x").lost, ["two"]);
+    const wrong = w.git("rev-parse", "HEAD");
+    assert.deepEqual(w.guard("r/20.x"), { lost: ["two"], unreached: [], bumped: 1 });
     w.write("docs.md", "x\n");
     w.commit("an unrelated push");
     assert.deepEqual(w.guard("r/20.x").lost, ["two"], "the next push must not wave it through");
-    // The documented recovery: restore the file, then the Version PR.
-    w.write(".changeset/two.md", `---\n"@oc-mui/ui": patch\n---\n\ntwo\n`);
-    w.commit("restore the changeset");
-    assert.deepEqual(w.guard("r/20.x", { pending: true }).lost, []);
+    // The documented recovery: restore the changeset and the package versions
+    // from before the merge, then the Version PR - green through to the release.
+    w.git("checkout", `${wrong}^1`, "--", ".changeset/two.md", "packages/ui/package.json");
+    w.commit("restore what the merge took");
+    assert.deepEqual(w.guard("r/20.x", { pending: true }), clean);
+    w.versionPr("r/20.x", { release: false });
+    assert.deepEqual(w.guard("r/20.x"), clean, "the Version PR after the recovery");
+    w.release("r/20.x");
+    w.write("docs.md", "y\n");
+    w.commit("a later push");
+    assert.deepEqual(w.guard("r/20.x"), clean);
+    assert.equal(JSON.parse(w.read("packages/ui/package.json")).version, "2.0.2");
   } finally {
     w.done();
   }
@@ -234,14 +253,25 @@ test("releasing an older line whose changeset never reached the newer one is ref
     w.write("docs.md", "x\n");
     w.commit("an unrelated push");
     assert.deepEqual(w.guard("r/19.x").unreached, ["hotfix"]);
-    // Merging the forward PR now brings the bump to 20 without a release there.
+    // Merging the forward PR now brings the file to 20 already deleted, and the
+    // bump without a release there. Neither makes the hotfix "reached".
     w.on("r/20.x");
     w.merge("r/19.x");
-    const after = w.guard("r/20.x");
-    assert.equal(after.bumped, 1, "npm must not publish the bump with no product release");
-    // The way out: the changeset on the newer line.
+    assert.deepEqual(w.guard("r/20.x"), { lost: [], unreached: [], bumped: 1 });
+    assert.deepEqual(
+      w.guard("r/19.x").unreached,
+      ["hotfix"],
+      "the merge it warns about must not satisfy it",
+    );
+    // The way out: the changeset on the newer line. While it is pending there,
+    // nothing is published and the Version PR can be opened.
+    w.on("r/20.x");
     w.changeset("hotfix");
-    assert.deepEqual(w.guard("r/19.x").unreached, []);
+    assert.deepEqual(w.guard("r/20.x", { pending: true }), clean);
+    assert.deepEqual(w.guard("r/19.x"), clean);
+    w.release("r/19.x");
+    w.versionPr("r/20.x", { release: false });
+    assert.deepEqual(w.guard("r/20.x"), clean);
   } finally {
     w.done();
   }
@@ -286,7 +316,13 @@ test("syncing develop into the older line after the newer one was released, befo
     w.merge("r/20.x");
     w.on("r/19.x");
     w.merge("develop"); // carries 20's Version commit: deletes 19's pending changeset
+    const wrong = w.git("rev-parse", "HEAD");
     assert.deepEqual(w.guard("r/19.x").lost, ["two"]);
+    w.git("checkout", `${wrong}^1`, "--", ".changeset/two.md", "packages/ui/package.json");
+    w.commit("restore what the merge took");
+    assert.deepEqual(w.guard("r/19.x", { pending: true }), clean);
+    w.versionPr("r/19.x", { release: false });
+    assert.deepEqual(w.guard("r/19.x"), clean, "the Version PR after the recovery");
   } finally {
     w.done();
   }
@@ -306,29 +342,43 @@ test("empty and line-only changesets are never reported", () => {
     w.on("r/20.x");
     w.merge("r/19.x");
     assert.deepEqual(w.guard("r/20.x").lost, []);
+    // "line-only" is a word of its own: "inline-only" does not exempt a changeset.
+    w.on("r/19.x");
+    w.changeset("inline", `"@oc-mui/ui": patch\n---\n\ninline-only rendering\n---`);
+    w.versionPr("r/19.x", { release: false });
+    assert.deepEqual(w.guard("r/19.x").unreached, ["inline"]);
   } finally {
     w.done();
   }
 });
 
-test("a new line has no history of its own to check before its first release", () => {
+test("a new line is protected from the commit that gave it its own VERSION", () => {
   const w = world();
   try {
     cycle(w, "one");
     w.on("develop");
+    w.changeset("two");
     w.git("checkout", "-q", "-b", "r/21.x");
     w.write("VERSION", "21.0.0\n");
+    w.write("CHANGELOG-21.md", "# 21\n");
     w.commit("line 21");
-    // Its history is develop's, where closing merges delete changesets.
-    assert.equal(baseOf(w.dir, "21"), null);
-    w.write("CHANGELOG-21.md", "# 21\n\n## 21.0.0\n");
-    w.commit("version packages");
-    w.release("r/21.x");
-    assert.ok(baseOf(w.dir, "21"));
-    assert.deepEqual(deletedChangesets(w.dir, "21", baseOf(w.dir, "21")), {
-      consumed: [],
-      lost: [],
-    });
+    const start = w.git("rev-parse", "HEAD");
+    assert.equal(
+      baseOf(w.dir, "21"),
+      start,
+      "not develop's history, where closing merges delete changesets",
+    );
+    assert.deepEqual(w.guard("r/21.x", { pending: true }), clean);
+    // 19 and 20 release "two"; merging 20 -> 21 before 21's first Version PR loses it.
+    w.on("r/19.x");
+    w.merge("develop");
+    w.on("r/20.x");
+    w.merge("r/19.x");
+    w.versionPr("r/19.x");
+    w.versionPr("r/20.x");
+    w.on("r/21.x");
+    w.merge("r/20.x");
+    assert.deepEqual(w.guard("r/21.x").lost, ["two"]);
   } finally {
     w.done();
   }

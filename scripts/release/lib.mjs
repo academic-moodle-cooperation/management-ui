@@ -93,8 +93,14 @@ export function newerTag(tags, version) {
 /** True when a release section body lists changes (not only its header lines). */
 export const sectionListsChanges = (body) => /^### /m.test(body ?? "");
 
-/** True when at least one changeset names a package (an empty one releases nothing). */
-export const hasReleasingChangeset = (changesets) => changesets.some((c) => c.releases.length > 0);
+/**
+ * True when at least one changeset releases something: it names a package that
+ * is not on the Changesets ignore list. An empty one releases nothing, and one
+ * that names only ignored packages (the shell app) is never consumed by
+ * `changeset version` - counted as pending, it would hold every release back.
+ */
+export const hasReleasingChangeset = (changesets, ignore = []) =>
+  changesets.some((c) => c.releases.some((r) => !ignore.includes(r.name)));
 
 /** A `.changeset/*.md` file: front matter `"pkg": bump` lines, then the summary. */
 export function parseChangeset(text) {

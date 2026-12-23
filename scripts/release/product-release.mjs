@@ -213,9 +213,14 @@ function section(version) {
 }
 
 const [command, argument] = process.argv.slice(2);
-if (command === "pending") console.log(String(hasReleasingChangeset(pendingChangesets())));
+const ignoreList = () =>
+  JSON.parse(readFileSync(at(".changeset/config.json"), "utf8")).ignore ?? [];
+
+if (command === "pending")
+  console.log(String(hasReleasingChangeset(pendingChangesets(), ignoreList())));
 else if (command === "drop-empty") {
-  for (const c of pendingChangesets().filter((c) => c.releases.length === 0)) {
+  const ignore = ignoreList();
+  for (const c of pendingChangesets().filter((c) => !hasReleasingChangeset([c], ignore))) {
     rmSync(at(join(".changeset", c.file)));
     console.log(`product-release: set aside the empty changeset ${c.file} for this run.`);
   }

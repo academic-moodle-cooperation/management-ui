@@ -5,7 +5,7 @@
 // last product tag - not at the push alone, so a run that failed is not waved
 // through by the next, unrelated push:
 //
-//   lost      A pending changeset was deleted by a merge that brought ANOTHER
+//   lost      A pending changeset was deleted, last, by a merge that brought ANOTHER
 //             line's Version commit along (the forward merge of a released older
 //             line before this line's Version PR, or a develop sync after a newer
 //             line was released). Its change would ship here without a release or
@@ -14,9 +14,10 @@
 //   unreached (older lines, release leg) A changeset this line's Version PR
 //             consumed never reached a newer line: releasing now would carry its
 //             deletion upward.
-//   bumped    (newest line) A published package changed its version without a
-//             change to this line's changelog: npm would publish it with no
-//             product release.
+//   bumped    (newest line, release leg) A published package changed its version
+//             and this line's changelog got no new section: npm would publish it
+//             with no product release. Not checked while changesets are pending:
+//             nothing is published then, and the Version PR is the way out.
 //
 // Env: MAJOR, NEWEST (true|false), PENDING (true|false). Exit 1 names what to do.
 
@@ -39,9 +40,10 @@ const isChangeset = (file) => /^\.changeset\/[^/]+\.md$/.test(file) && !/README\
 const ownChangelog = (major) => `CHANGELOG-${major}.md`;
 
 /**
- * The commit the line's history is read from: its last release. Null for a line
- * that has none yet (a new major): its history is develop's until then, where
- * the closing merges delete changesets as a matter of course.
+ * The commit the line's history is read from: its last release. A line that has
+ * none yet (a new major) is read from the commit that gave it its own VERSION -
+ * before that its history is develop's, where the closing merges delete
+ * changesets as a matter of course. Null when neither exists.
  */
 export function baseOf(cwd, major) {
   for (const tag of lines(run(cwd, ["tag", "-l", `v${major}.*`, "--sort=-v:refname"]))) {
@@ -54,21 +56,31 @@ export function baseOf(cwd, major) {
       }
     }
   }
-  return null;
+  // Newest first along the mainline: the oldest commit of the unbroken run of
+  // commits whose VERSION is of this major.
+  let start = null;
+  for (const commit of lines(run(cwd, ["log", "--first-parent", "--format=%H", "--", "VERSION"]))) {
+    const version = tryRun(cwd, ["show", `${commit}:VERSION`]);
+    if (version === null || Number(version.trim().split(".")[0]) !== Number(major)) break;
+    start = commit;
+  }
+  return start;
 }
 
-/** A commit made by a Version PR of any line: not a merge, and it writes a product changelog. */
-function isVersionCommit(cwd, commit) {
+/** The product changelogs a Version PR commit writes (none for a merge or any other commit). */
+function versionChangelogs(cwd, commit) {
   if (lines(run(cwd, ["rev-list", "--parents", "-n", "1", commit]))[0].split(" ").length > 2)
-    return false;
-  return lines(run(cwd, ["show", "--no-renames", "--name-only", "--format=", commit])).some((f) =>
+    return [];
+  return lines(run(cwd, ["show", "--no-renames", "--name-only", "--format=", commit])).filter((f) =>
     /^CHANGELOG-\d+\.md$/.test(f),
   );
 }
 
 /**
  * Changesets deleted on the line's mainline since `base`, sorted into
- * `consumed` (by this line's Version PR) and `lost` (see the header).
+ * `consumed` (by this line's Version PR) and `lost` (see the header). Only the
+ * LAST deletion of a file decides: one that was lost, restored and then consumed
+ * by the Version PR is consumed.
  */
 export function deletedChangesets(cwd, major, base) {
   const log = run(cwd, [
@@ -85,6 +97,7 @@ export function deletedChangesets(cwd, major, base) {
   ]);
   const consumed = [];
   const lost = [];
+  const seen = new Set(); // the log is newest first
   let commit = null;
   for (const line of lines(log)) {
     if (line.startsWith("@")) {
@@ -92,47 +105,71 @@ export function deletedChangesets(cwd, major, base) {
       continue;
     }
     const file = line;
-    if (!isChangeset(file)) continue;
+    if (!isChangeset(file) || seen.has(file)) continue;
+    seen.add(file);
     if (tryRun(cwd, ["cat-file", "-e", `HEAD:${file}`]) !== null) continue; // back on the branch
     const content = tryRun(cwd, ["show", `${commit}^1:${file}`]);
     if (content === null) continue;
-    if (parseChangeset(content).releases.length === 0 || /line-only/i.test(content)) continue;
+    if (parseChangeset(content).releases.length === 0 || /\bline-only\b/i.test(content)) continue;
 
-    const own = tryRun(cwd, ["diff", "--quiet", `${commit}^1`, commit, "--", ownChangelog(major)]);
-    if (own === null) {
-      consumed.push({ file, commit });
-      continue;
-    }
-    const deleters = lines(
-      run(cwd, [
-        "log",
-        "--full-history",
-        "-m",
-        "--no-renames",
-        "--diff-filter=D",
-        "--format=%H",
-        `${commit}^1..${commit}`,
-        "--",
-        file,
-      ]),
-    );
-    if (deleters.some((d) => isVersionCommit(cwd, d))) lost.push({ file, commit });
+    // Who deleted it: the mainline commit itself, or - for a merge - the
+    // commits it brought in. What they are decides: this line's Version PR
+    // (writes CHANGELOG-<major>.md), another line's, or neither (a revert, a
+    // removal by hand).
+    const isMerge =
+      lines(run(cwd, ["rev-list", "--parents", "-n", "1", commit]))[0].split(" ").length > 2;
+    const deleters = isMerge
+      ? lines(
+          run(cwd, [
+            "log",
+            "--full-history",
+            "-m",
+            "--no-renames",
+            "--diff-filter=D",
+            "--format=%H",
+            `${commit}^1..${commit}`,
+            "--",
+            file,
+          ]),
+        )
+      : [commit];
+    const changelogs = deleters.flatMap((d) => versionChangelogs(cwd, d));
+    if (changelogs.includes(ownChangelog(major))) consumed.push({ file, commit });
+    else if (changelogs.length > 0) lost.push({ file, commit });
   }
   return { consumed, lost };
 }
 
-/** Of the consumed changesets, those that are neither on `ref` nor anywhere in its history. */
+/**
+ * Of the consumed changesets, those that never were pending on `ref`: neither
+ * there now nor ever added on its mainline. "Somewhere in its history" is not
+ * enough - a forward merge of the already released line brings the file along
+ * added and deleted, which is exactly the case to catch.
+ */
 export function unreached(cwd, consumed, ref) {
   return consumed.filter(
     ({ file }) =>
       tryRun(cwd, ["cat-file", "-e", `${ref}:${file}`]) === null &&
-      !run(cwd, ["rev-list", "-1", "--full-history", ref, "--", file]).trim(),
+      !run(cwd, [
+        "log",
+        "-1",
+        "--first-parent",
+        "-m",
+        "--no-renames",
+        "--diff-filter=A",
+        "--format=%H",
+        ref,
+        "--",
+        file,
+      ]).trim(),
   );
 }
 
 /** Published packages whose version differs from `base`, when this line's changelog does not. */
 export function bumpedWithoutRelease(cwd, major, base) {
-  if (tryRun(cwd, ["diff", "--quiet", base, "HEAD", "--", ownChangelog(major)]) === null) return [];
+  // "Released" means a new section in this line's changelog, not any edit of it.
+  const changelog = tryRun(cwd, ["diff", "-U0", base, "HEAD", "--", ownChangelog(major)]) ?? "";
+  if (/^\+## \d+\.\d+\.\d+/m.test(changelog)) return [];
   const bumped = [];
   for (const file of lines(run(cwd, ["ls-files", "package.json", "**/package.json"]))) {
     const now = JSON.parse(run(cwd, ["show", `HEAD:${file}`]));
@@ -155,12 +192,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   const base = baseOf(cwd, major);
   if (!base) {
-    console.log(
-      `${branch} has no release yet — its history cannot be checked before the first one.`,
-    );
+    console.log(`${branch} has no release and no VERSION of its own yet — nothing to check.`);
     process.exit(0);
   }
-  console.log(`Reading ${branch} since ${base.slice(0, 9)} (its last release).`);
+  console.log(`Reading ${branch} since ${base.slice(0, 9)} (its last release, or its start).`);
   const { consumed, lost } = deletedChangesets(cwd, major, base);
   const errors = [];
 
@@ -169,21 +204,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       `Pending changesets were removed from ${branch} without being released here: ` +
         `${lost.map((l) => `${l.file} (by ${l.commit.slice(0, 9)})`).join(", ")}. ` +
         `A merge brought another line's Version commit along before this line's own Version PR. ` +
-        `Restore each file through a pull request (git checkout <that commit>^1 -- <file>), then merge this line's Version PR. ` +
+        `Through a pull request, restore from <that commit>^1 the named files AND what the merge changed in the package.json and CHANGELOG.md files of the packages ` +
+        `(otherwise their versions move twice), then merge this line's Version PR. ` +
         `See docs/contribute/release.md -> Bugfixes across multiple release lines.`,
     );
   }
 
-  if (newest) {
+  if (newest && !pending) {
     const bumped = bumpedWithoutRelease(cwd, major, base);
     if (bumped.length > 0) {
       errors.push(
         `Published packages changed their version since the last release of ${branch}, but ${ownChangelog(major)} did not: ` +
           `${bumped.join(", ")}. A merge brought another line's version bumps along; publishing them now would put them on npm with no product release. ` +
-          `Add a changeset for the change behind each bump on ${branch} and release it through the Version PR.`,
+          `Either add a changeset for the change behind the bumps on ${branch} and release it through the Version PR, ` +
+          `or set the versions back to those of the last release if the change is not meant for this line.`,
       );
     }
-  } else if (!pending && consumed.length > 0) {
+  } else if (!newest && !pending && consumed.length > 0) {
     const heads = lines(run(cwd, ["ls-remote", "--heads", "origin", "r/*"]))
       .map((l) => l.split("refs/heads/")[1])
       .filter((b) => /^r\/\d+\.x$/.test(b ?? "") && Number(b.slice(2, -2)) > Number(major));
@@ -192,8 +229,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const missing = unreached(cwd, consumed, `origin/${line}`);
       if (missing.length > 0) {
         errors.push(
-          `${missing.map((m) => m.file).join(", ")} never reached ${line}. Releasing ${branch} now would carry the deletion upward and ship the change there without a version bump. ` +
-            `Add the file(s) to ${line} through a pull request (a forward merge no longer carries them: they are deleted here), then re-run.`,
+          `${missing.map((m) => m.file).join(", ")} never was pending on ${line}. Releasing ${branch} now would carry the deletion upward and ship the change there without a version bump. ` +
+            `Bring the change to ${line} together with its changeset through a pull request - cherry-pick it, or add only the changeset file if the code is there already ` +
+            `(a forward merge of ${branch} no longer carries the file: it is deleted here) - then re-run.`,
         );
       }
     }
@@ -201,7 +239,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   for (const error of errors) console.error(`::error::${error}`);
   if (errors.length > 0) process.exit(1);
-  console.log(
-    `${consumed.length} changeset(s) consumed since the last release; none lost${newest ? ", no unreleased version bumps" : pending ? "" : ", all reached the newer line(s)"}.`,
-  );
+  const also = pending
+    ? " (changesets are pending: the release-leg checks are skipped)"
+    : newest
+      ? ", no unreleased version bumps"
+      : ", all were pending on the newer line(s)";
+  console.log(`${consumed.length} changeset(s) consumed since the last release; none lost${also}.`);
 }
