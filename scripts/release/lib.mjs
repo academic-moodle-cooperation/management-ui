@@ -1,0 +1,339 @@
+// Pure logic of the release tooling, kept free of git, network and file access
+// so it can be unit-tested (scripts/release/lib.test.mjs, `pnpm test:release`).
+// The command-line wrappers are product-release.mjs, plan.mjs and
+// opencast-minor.mjs in this folder.
+
+export const PRODUCT_PACKAGE = "@oc-mui/product";
+
+export function parseVersion(version) {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version).trim());
+  if (!m) throw new Error(`not MAJOR.MINOR.PATCH: "${version}"`);
+  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
+}
+
+/**
+ * The product version is <Opencast major>.<Opencast minor>.<own counter>.
+ * A release only ever moves the counter; major and minor move by hand, with
+ * the Opencast version the line is built for.
+ *
+ *   - VERSION not tagged yet (a line's first release for a new Opencast minor,
+ *     or a release that never completed)        -> release VERSION as it is
+ *   - VERSION tagged and something to release   -> counter + 1
+ *   - VERSION tagged and nothing to release     -> unchanged, no release
+ */
+export function nextProductVersion(current, { tagExists, hasChanges }) {
+  const { major, minor, patch } = parseVersion(current);
+  if (!tagExists) return { version: current, release: true };
+  if (!hasChanges) return { version: current, release: false };
+  return { version: `${major}.${minor}.${patch + 1}`, release: true };
+}
+
+/** A `.changeset/*.md` file: front matter `"pkg": bump` lines, then the summary. */
+export function parseChangeset(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n?---\r?\n?([\s\S]*)$/.exec(text);
+  if (!m) return { releases: [], summary: text.trim() };
+  const releases = [];
+  for (const line of m[1].split(/\r?\n/)) {
+    const r = /^\s*["']?([^"':]+(?::[^"':]+)?)["']?\s*:\s*(major|minor|patch)\s*$/.exec(line);
+    if (r) releases.push({ name: r[1].trim(), type: r[2] });
+  }
+  return { releases, summary: m[2].trim() };
+}
+
+const bullet = (text, indent = "") => {
+  const [first, ...rest] = text.split(/\r?\n/);
+  return [`${indent}- ${first}`, ...rest.map((l) => (l ? `${indent}  ${l}` : ""))].join("\n");
+};
+
+const majorOf = (v) => Number(String(v).split(".")[0]);
+
+/**
+ * One release section of CHANGELOG-<major>.md, also used as the body of the
+ * GitHub Release.
+ *
+ * @param version     product version, e.g. "20.9.2"
+ * @param pluginApi   { before, after } PLUGIN_API_VERSION
+ * @param changesets  parsed changesets consumed by this release
+ * @param packages    [{ name, before, after, private }] version changes
+ * @param previousOpencast  MAJOR.MINOR of the previous release of this line, if known
+ */
+export function renderSection({ version, pluginApi, changesets, packages, previousOpencast }) {
+  const { major, minor } = parseVersion(version);
+  const opencast = `${major}.${minor}`;
+  const notesFor = (name, type) =>
+    changesets
+      .filter(
+        (c) => c.summary && c.releases.some((r) => r.name === name && (!type || r.type === type)),
+      )
+      .map((c) => c.summary);
+
+  const lines = [`## ${version}`, ""];
+  lines.push(`Built for Opencast ${opencast} · Plugin API ${pluginApi.after}`, "");
+  if (previousOpencast && previousOpencast !== opencast) {
+    lines.push(
+      `First release built for Opencast ${opencast} (before: ${previousOpencast}). The bundles require Opencast ${opencast} or a newer ${major}.x.`,
+      "",
+    );
+  }
+
+  const changed = packages.filter((p) => p.name !== PRODUCT_PACKAGE && p.before !== p.after);
+  const sdk = changed.filter((p) => !p.private);
+  const bundled = changed.filter((p) => p.private);
+
+  const breaking = sdk.filter((p) => majorOf(p.after) > majorOf(p.before));
+  const apiBroke = majorOf(pluginApi.after) > majorOf(pluginApi.before);
+  if (breaking.length > 0 || apiBroke) {
+    lines.push("### Breaking for plugins", "");
+    lines.push(
+      "Plugins built against the previous major must be rebuilt, and may need changes, before they load on this version.",
+      "",
+    );
+    if (apiBroke) lines.push(`- Plugin API ${pluginApi.before} → ${pluginApi.after}`);
+    for (const p of breaking) {
+      lines.push(`- \`${p.name}\` ${p.before} → ${p.after}`);
+      for (const note of notesFor(p.name, "major")) lines.push(bullet(note, "  "));
+    }
+    lines.push("");
+  }
+
+  // Every changeset is told once, under the first heading it fits.
+  const isProduct = (c) => c.releases.some((r) => r.name === PRODUCT_PACKAGE);
+  const told = changesets.filter((c) => c.summary);
+  const product = told.filter(isProduct);
+  if (product.length > 0) {
+    lines.push("### Product", "");
+    for (const c of product) {
+      const isBreaking = c.releases.some((r) => r.name === PRODUCT_PACKAGE && r.type === "major");
+      lines.push(bullet(isBreaking ? `**Breaking:** ${c.summary}` : c.summary));
+    }
+    lines.push("");
+  }
+
+  const others = told.filter((c) => !isProduct(c));
+  if (others.length > 0) {
+    lines.push("### Changes", "");
+    for (const c of others) {
+      const names = c.releases.map((r) => `\`${r.name}\``).join(", ");
+      lines.push(bullet(c.summary));
+      lines.push(`  (${names})`);
+    }
+    lines.push("");
+  }
+
+  if (changed.length > 0) {
+    lines.push("### Package versions", "");
+    if (sdk.length > 0) {
+      lines.push("Published to npm:", "");
+      for (const p of sdk) lines.push(`- \`${p.name}\` ${p.before} → ${p.after}`);
+      lines.push("");
+    }
+    if (bundled.length > 0) {
+      lines.push("Bundled with the application:", "");
+      for (const p of bundled) lines.push(`- \`${p.name}\` ${p.before} → ${p.after}`);
+      lines.push("");
+    }
+  }
+
+  if (
+    told.length === 0 &&
+    changed.length === 0 &&
+    !(previousOpencast && previousOpencast !== opencast)
+  ) {
+    lines.push("No user-facing changes.", "");
+  }
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+export const changelogFile = (version) => `CHANGELOG-${parseVersion(version).major}.md`;
+
+export function changelogHeader(major) {
+  return [
+    `# Changelog — Management UI for Opencast ${major}`,
+    "",
+    `Every release of the Management UI for Opencast ${major}, newest first. A version reads`,
+    "`<Opencast major>.<Opencast minor>.<release>`: the first two numbers name the Opencast",
+    "version the bundles are built for, the third counts our releases for it. It is **not**",
+    "semantic versioning — a release that breaks plugins is marked *Breaking for plugins* and",
+    "names the new plugin API version. The npm packages keep their own changelogs next to",
+    "their sources.",
+    "",
+    "This file is written by the Version Packages PR (`scripts/release/product-release.mjs`).",
+    "",
+  ].join("\n");
+}
+
+const sectionRe = (version) =>
+  new RegExp(
+    `^## ${version.replace(/\./g, "\\.")}[ \\t]*\\r?\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`,
+    "m",
+  );
+
+/** Insert the section as the newest one, or replace the one for the same version. */
+export function upsertSection(content, version, section) {
+  const { major } = parseVersion(version);
+  const base = content && content.trim() ? content : changelogHeader(major);
+  const re = sectionRe(version);
+  const block = `${section.trimEnd()}\n\n`;
+  if (re.test(base)) return `${base.replace(re, block).trimEnd()}\n`;
+  const first = base.search(/^## /m);
+  if (first === -1) return `${base.trimEnd()}\n\n${block}`.trimEnd() + "\n";
+  return `${base.slice(0, first)}${block}${base.slice(first)}`.trimEnd() + "\n";
+}
+
+/** The body of one release section (without its `## version` heading), or null. */
+export function extractSection(content, version) {
+  const m = sectionRe(version).exec(content ?? "");
+  if (!m) return null;
+  return m[0].replace(/^## .*\r?\n/, "").trim();
+}
+
+export function releaseTitle(version, pluginApi, sectionBody) {
+  const { major, minor } = parseVersion(version);
+  const breaking = /^### Breaking for plugins/m.test(sectionBody ?? "")
+    ? " · breaking for plugins"
+    : "";
+  return `Management UI v${version} · Opencast ${major}.${minor} · Plugin API ${pluginApi}${breaking}`;
+}
+
+// --- Maven artifacts ---------------------------------------------------------
+
+/** groupId, artifactId and packaging of a module pom (parent block ignored for the id). */
+export function parsePom(xml) {
+  const parent = /<parent>([\s\S]*?)<\/parent>/.exec(xml)?.[1] ?? "";
+  const own = xml
+    .replace(/<parent>[\s\S]*?<\/parent>/, "")
+    .replace(
+      /<(dependencies|dependencyManagement|build|profiles|modules|properties|repositories|pluginRepositories|distributionManagement)>[\s\S]*?<\/\1>/g,
+      "",
+    );
+  const tag = (src, name) => new RegExp(`<${name}>([^<]+)</${name}>`).exec(src)?.[1]?.trim();
+  return {
+    groupId: tag(own, "groupId") ?? tag(parent, "groupId"),
+    artifactId: tag(own, "artifactId"),
+    packaging: tag(own, "packaging") ?? "jar",
+  };
+}
+
+/** Opencast artifactIds the build resolves at `<opencast.version>`: the parent and the managed dependencies. */
+export function opencastArtifacts(rootPomXml) {
+  const ids = new Set();
+  const re = /<groupId>org\.opencastproject<\/groupId>\s*<artifactId>([^<]+)<\/artifactId>/g;
+  for (let m; (m = re.exec(rootPomXml));) ids.add(m[1].trim());
+  return [...ids].sort();
+}
+
+/**
+ * Repository paths a complete release of `version` consists of: every module's
+ * pom, the JAR of every bundle, the descriptor of the Karaf feature, and (signed
+ * releases) the signature of each.
+ */
+export function expectedArtifacts(modules, version, { signatures = true } = {}) {
+  const files = [];
+  for (const { groupId, artifactId, packaging } of modules) {
+    const dir = `${groupId.replace(/\./g, "/")}/${artifactId}/${version}`;
+    const names = [`${artifactId}-${version}.pom`];
+    if (packaging === "bundle" || packaging === "jar") names.push(`${artifactId}-${version}.jar`);
+    for (const name of names) {
+      files.push(`${dir}/${name}`);
+      if (signatures) files.push(`${dir}/${name}.asc`);
+    }
+    // A Karaf feature module attaches its descriptor under a classifier. Its
+    // signature is not probed: maven-gpg-plugin names it after the artifact type
+    // (`<artifact>-<version>.xml.asc`), not after the file, and the module's pom
+    // signature already proves the signed deploy reached this module.
+    if (packaging === "feature") files.push(`${dir}/${artifactId}-${version}-features.xml`);
+  }
+  return files;
+}
+
+/**
+ * What the release leg has to do for VERSION.
+ *
+ * @param tagExists      v<VERSION> exists on the remote
+ * @param releaseExists  the GitHub Release for that tag exists
+ * @param artifacts      [{ path, status }] HTTP status of every expected file of ours
+ * @param opencast       [{ artifact, status }] HTTP status of the Opencast poms the build needs
+ */
+export function planRelease({ version, tagExists, releaseExists, artifacts, opencast }) {
+  const { major, minor } = parseVersion(version);
+  const none = { publish: false, tag: false, githubRelease: false, errors: [] };
+  if (tagExists && releaseExists) return { ...none, reason: `v${version} is released.` };
+  if (tagExists) {
+    return {
+      ...none,
+      githubRelease: true,
+      reason: `v${version} is tagged but has no GitHub Release.`,
+    };
+  }
+
+  const odd = artifacts.filter((a) => a.status !== 200 && a.status !== 404);
+  if (odd.length > 0) {
+    return {
+      ...none,
+      errors: odd.map(
+        (a) =>
+          `Unexpected HTTP ${a.status} for ${a.path} — cannot tell whether ${version} is published.`,
+      ),
+    };
+  }
+  const present = artifacts.filter((a) => a.status === 200);
+  const missing = artifacts.filter((a) => a.status === 404);
+  if (present.length > 0 && missing.length > 0) {
+    return {
+      ...none,
+      errors: [
+        `${version} is only partly in the Maven repository (${present.length} of ${artifacts.length} files). ` +
+          `Missing: ${missing.map((a) => a.path).join(", ")}. ` +
+          `Delete the ${version} directories of org/amc/management there, then re-run.`,
+      ],
+    };
+  }
+  if (missing.length === 0) {
+    return {
+      ...none,
+      tag: true,
+      githubRelease: true,
+      reason: `${version} is complete in the Maven repository; only the tag and the GitHub Release are missing.`,
+    };
+  }
+
+  const absent = opencast.filter((o) => o.status !== 200);
+  if (absent.length > 0) {
+    return {
+      ...none,
+      errors: [
+        `Opencast ${major}.${minor} is not (fully) in the Maven repository: ` +
+          `${absent.map((o) => `${o.artifact} (HTTP ${o.status})`).join(", ")}. ` +
+          `Upload it there before releasing ${version}.`,
+      ],
+    };
+  }
+  return {
+    publish: true,
+    tag: true,
+    githubRelease: true,
+    errors: [],
+    reason: `${version} is to be published.`,
+  };
+}
+
+// --- Opencast minor ----------------------------------------------------------
+
+/** Newest released `<major>.<minor>` in a maven-metadata.xml, as a minor number, or null. */
+export function newestMinor(metadataXml, major) {
+  let newest = null;
+  const re = /<version>(\d+)\.(\d+)<\/version>/g;
+  for (let m; (m = re.exec(metadataXml));) {
+    if (Number(m[1]) !== Number(major)) continue;
+    if (newest === null || Number(m[2]) > newest) newest = Number(m[2]);
+  }
+  return newest;
+}
+
+/** The VERSION a line moves to for a newer Opencast minor, or null when it is current. */
+export function opencastBump(currentVersion, metadataXml) {
+  const { major, minor } = parseVersion(currentVersion);
+  const newest = newestMinor(metadataXml, major);
+  if (newest === null || newest <= minor) return null;
+  return `${major}.${newest}.0`;
+}
