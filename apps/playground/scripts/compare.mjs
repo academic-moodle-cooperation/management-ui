@@ -5,8 +5,8 @@
  *   node apps/playground/scripts/compare.mjs tmp/gallery/base tmp/gallery/head
  *
  * For every engine and profile both sides have: the captures pixel by pixel,
- * the computed values, and the "caller wins" result. Then the shell pages, if
- * both sides have them. Exit code 0 means: nothing differs, the look is
+ * the computed values, and the "caller wins" result. Then the shell pages and
+ * the plugin pages, if both sides have them. Exit code 0 means: nothing differs, the look is
  * unchanged. Differing captures are written as pictures to `<after>/diff/`.
  *
  *   node apps/playground/scripts/compare.mjs --across-engines tmp/gallery/head
@@ -100,6 +100,21 @@ if (values["across-engines"]) {
       "--diff",
       path.join(after, "diff", "shell"),
     ]);
+  }
+  if (existsSync(path.join(after, "plugin-pages"))) {
+    const [a, b] = [path.join(before, "plugin-pages"), path.join(after, "plugin-pages")];
+    if (!existsSync(a)) {
+      console.log("\n=== plugin pages: not in the baseline");
+      results.push({ title: "plugin pages", ok: false });
+    } else {
+      step("plugin pages: captures", "compare-captures.mjs", [
+        a,
+        b,
+        "--diff",
+        path.join(after, "diff", "plugin-pages"),
+      ]);
+      step("plugin pages: values at the buttons", "compare-site-values.mjs", [a, b]);
+    }
   }
 }
 
