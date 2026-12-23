@@ -42,7 +42,7 @@ One local-vs-CI difference worth knowing when an `e2e` failure won't reproduce: 
 
 ### `Changeset` ([`.github/workflows/changeset.yml`](../../.github/workflows/changeset.yml))
 
-`pnpm changeset:status` against the PR's base branch. Fails if a versioned package is touched without a changeset — the Java backend included (`backend/` is the private package `@oc-mui/product`). A second step fails if the shell (`apps/shell/`, an app `changeset status` ignores) changed and the PR adds no changeset. Skipped when the PR's head is a release line (`r/**`): forward and closing merges carry version bumps whose changesets the release already consumed.
+`pnpm changeset:status` against the PR's base branch. Fails if a versioned package is touched without a changeset — the Java backend included (`backend/` is the private package `@oc-mui/product`). A second step fails if the shell (`apps/shell/`, an app `changeset status` ignores) changed and the PR adds no changeset. Skipped when the PR's head is a release line (`r/**`) or the pull request of `opencast-minor.yml` (`chore/opencast-*`, which carries no changeset on purpose): forward and closing merges carry version bumps whose changesets the release already consumed.
 
 ### `JARs` ([`.github/workflows/jars.yml`](../../.github/workflows/jars.yml))
 

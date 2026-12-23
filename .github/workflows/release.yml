@@ -135,29 +135,29 @@ jobs:
           # hold the release leg back either. It is consumed by the next Version PR.
           echo "pending=$(node scripts/release/product-release.mjs pending)" >> "$GITHUB_OUTPUT"
 
-      - name: Pending changesets must not vanish unreleased
-        # A push that deletes changesets without writing this line's changelog
-        # is not this line's Version PR. The usual cause: the forward merge of an
-        # older line that was released first, merged before this line's own
-        # Version PR - it carries the deletions and the package bumps along, and
-        # the changes would ship here without a release or a changelog entry.
+      - name: Changeset guards
+        # Three checks on this line's own history since its last release
+        # (scripts/release/changeset-guard.mjs, tested against whole release
+        # cycles by `pnpm test:release`). They run on every push, before anything
+        # is built or published, and keep failing until the cause is repaired -
+        # an unrelated later push does not wave a failed run through.
+        #   - lost: a merge brought another line's Version commit along and
+        #     deleted changesets that were still pending here (the forward merge
+        #     of a released older line before this line's Version PR).
+        #   - never reached (older lines, release leg): a changeset this line's
+        #     Version PR consumed is missing on a newer line; releasing would
+        #     carry its deletion upward, and the newer line would ship the change
+        #     without a bump or changelog entry. version-pr-guard.yml checks the
+        #     same on the Version PR, but PRs opened with the workflow token get
+        #     no workflow runs, so this is the enforced copy.
+        #   - bumped (newest line): a published package changed its version
+        #     without this line's changelog changing - npm would publish it with
+        #     no product release.
         env:
-          BEFORE: ${{ github.event.before }}
           MAJOR: ${{ steps.line.outputs.major }}
-        run: |
-          set -euo pipefail
-          BASE="${BEFORE:-}"
-          if [ -z "${BASE}" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then BASE="HEAD~1"; fi
-          GONE=""
-          for f in $(git diff --name-only --diff-filter=D "${BASE}" HEAD -- '.changeset/*.md' | grep -v README || true); do
-            # Empty changesets release nothing - they may go.
-            if git show "${BASE}:${f}" | awk '/^---$/{c++; next} c==1' | grep -q ':'; then GONE="${GONE} ${f}"; fi
-          done
-          if [ -n "${GONE}" ] && git diff --quiet "${BASE}" HEAD -- "CHANGELOG-${MAJOR}.md"; then
-            echo "::error::This push removed pending changesets without releasing them:${GONE}"
-            echo "Restore them on ${GITHUB_REF_NAME} (git checkout ${BASE} -- <file>) through a pull request, then merge this line's Version PR. See docs/contribute/release.md -> Bugfixes across multiple release lines."
-            exit 1
-          fi
+          NEWEST: ${{ steps.line.outputs.newest }}
+          PENDING: ${{ steps.line.outputs.pending }}
+        run: node scripts/release/changeset-guard.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -173,74 +173,6 @@ jobs:
           pnpm turbo run build --force --filter=@oc-mui/vite-config
           test -f packages/vite-config/dist/plugin.config.js || (echo "vite-config dist files missing" && exit 1)
           pnpm turbo run build build:types
-
-      - name: Forward-merge gate (older lines only)
-        # The one silent trap of the multi-line flow: releasing an OLDER line
-        # before its changesets reached the newer lines. The Version PR deletes
-        # the .changeset files it consumes; forward-merging that deletion later
-        # makes the newer lines ship the change WITHOUT a bump or changelog
-        # entry. version-pr-guard.yml checks this on the Version PR, but PRs
-        # opened with the workflow token get no workflow runs, so this is the
-        # enforced copy: it runs on the push that merged the Version PR and
-        # aborts BEFORE anything is tagged or published.
-        if: steps.line.outputs.newest == 'false' && steps.line.outputs.pending == 'false'
-        run: |
-          BRANCH="${GITHUB_REF_NAME}"
-          THIS_MAJOR="$(echo "${BRANCH}" | sed -n 's|^r/\([0-9]\{1,\}\)\.x$|\1|p')"
-          # Changesets consumed since this line's last release: the .changeset/*.md
-          # files deleted since the commit its newest product tag was built from
-          # (the tag is a child of that commit). Not just "by the commit just
-          # pushed": a run that failed here would otherwise be waved through by
-          # the next, unrelated push.
-          BASE="HEAD~1"
-          LAST_TAG="$(git tag -l "v${THIS_MAJOR}.*" --sort=-v:refname | head -1)"
-          if [ -n "${LAST_TAG}" ] && git merge-base --is-ancestor "${LAST_TAG}^" HEAD; then
-            BASE="${LAST_TAG}^"
-          fi
-          # Every changeset file a commit in that range deleted (a changeset that
-          # was added AND consumed since the last release is in no two-point
-          # diff), minus those that are back on the branch.
-          CONSUMED=""
-          for f in $(git log --diff-filter=D --name-only --format= "${BASE}..HEAD" -- '.changeset/*.md' | grep -v README | sort -u || true); do
-            [ -e "${f}" ] || CONSUMED="${CONSUMED} ${f}"
-          done
-          if [ -z "${CONSUMED}" ]; then
-            echo "No changesets were consumed since ${BASE} — nothing to gate."
-            exit 0
-          fi
-          NEWER_LINES="$(git ls-remote --heads origin 'r/*' \
-            | sed -n 's|.*refs/heads/\(r/[0-9]\{1,\}\.x\)$|\1|p' \
-            | awk -F'[/.]' -v m="${THIS_MAJOR}" '$2 > m {print $0}')"
-          MISSING=0
-          for line in ${NEWER_LINES}; do
-            git fetch origin "${line}" --quiet
-            for f in ${CONSUMED}; do
-              # Line-only changesets never travel upward by design: an EMPTY
-              # changeset (no package in its front matter, e.g. the placeholder
-              # a post-release sync needs) and one whose text carries the
-              # `line-only` marker (a line's own schema pin, say).
-              DELETED_BY="$(git log -1 --format=%H --diff-filter=D "${BASE}..HEAD" -- "${f}")"
-              CONTENT="$(git show "${DELETED_BY}^:${f}")"
-              DECLARED="$(printf '%s\n' "${CONTENT}" | awk '/^---$/{c++; next} c==1' | grep -c ':' || true)"
-              if [ "${DECLARED}" = "0" ] || printf '%s\n' "${CONTENT}" | grep -qi 'line-only'; then
-                echo "${f}: line-only changeset — not expected on ${line}."
-                continue
-              fi
-              # Present on the newer line, or already consumed there (it was in
-              # that line's history at some point) — both mean it got there.
-              if git cat-file -e "origin/${line}:${f}" 2>/dev/null \
-                 || [ -n "$(git log -1 --format=%h "origin/${line}" -- "${f}")" ]; then
-                continue
-              fi
-              echo "::error::${f} never reached ${line}. Releasing r/${THIS_MAJOR}.x now would carry its deletion upward and ship the change there without a version bump."
-              MISSING=1
-            done
-          done
-          if [ "${MISSING}" -ne 0 ]; then
-            echo "Add the named changeset file(s) to the newer line(s) through a pull request (a forward merge no longer carries them: they are deleted here), then re-run."
-            exit 1
-          fi
-          echo "Every consumed changeset reached the newer line(s) — safe to release."
 
       - name: Pre-flight for the product release
         # Decides what this push has to do for VERSION, and checks that it can be
@@ -412,12 +344,17 @@ jobs:
           VERSION="$(cat VERSION)"
           PRODUCT_TAG="v${VERSION}"
           git fetch -q --force --tags origin
-          PREVIOUS="$(git tag -l "v${VERSION%%.*}.*" --sort=-v:refname | grep -vx "${PRODUCT_TAG}" | head -1 || true)"
+          # The release before this one, and whether a later one exists (a re-run
+          # that only completes an older release must not become "latest").
+          TAGS="$(git tag -l "v${VERSION%%.*}.*" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+          PREVIOUS="$(printf '%s\n' "${TAGS}" | awk -v t="${PRODUCT_TAG}" 'seen {print; exit} $0 == t {seen = 1}')"
+          LATEST="${NEWEST}"
+          if [ "$(printf '%s\n' "${TAGS}" | head -1)" != "${PRODUCT_TAG}" ]; then LATEST=false; fi
           node scripts/release/product-release.mjs notes "${VERSION}" > "${RUNNER_TEMP}/release-notes.md"
           gh release create "${PRODUCT_TAG}" \
             --title "$(node scripts/release/product-release.mjs title "${VERSION}")" \
             --notes-file "${RUNNER_TEMP}/release-notes.md" \
             --generate-notes \
             ${PREVIOUS:+--notes-start-tag "${PREVIOUS}"} \
-            --latest="${NEWEST}" \
+            --latest="${LATEST}" \
             --verify-tag

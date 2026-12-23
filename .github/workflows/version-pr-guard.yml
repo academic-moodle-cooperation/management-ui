@@ -12,7 +12,7 @@ name: Version PR guard
 # NOTE: Version PRs are opened with the workflow token, so GitHub runs no
 # workflows on them — this check only fires when someone pushes to the
 # Version branch by hand. The enforced copy of the same rule is the
-# "Forward-merge gate" step in release.yml, which runs on the push that
+# "Changeset guards" step in release.yml, which runs on the push that
 # merged the Version PR and aborts before anything is tagged or published.
 #
 # This check runs on every Version PR (head branch `changeset-release/*`) and
