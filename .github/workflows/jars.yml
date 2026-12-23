@@ -1,0 +1,119 @@
+name: JARs
+
+# Builds the Maven artifacts (backend bundles, the shell bundle, the Karaf
+# feature) on every pull request, and tests the release tooling
+# (docs/contribute/release.md -> "Cutting a release").
+#
+#   Release tooling   Unit tests of scripts/release (`pnpm test:release`): the
+#                     version rule, the product changelog, the release plan and
+#                     its recovery cases. Also checks that the poms are in
+#                     development state for VERSION (`pnpm line:check`).
+#   development       `./mvnw verify` on the poms as committed: project version
+#                     <VERSION next patch>-SNAPSHOT against Opencast
+#                     <major>-SNAPSHOT. What a developer builds.
+#   release           The same build in release state, stamped in the runner the
+#                     way release.yml stamps the release commit: project version
+#                     VERSION against the released Opencast <MAJOR.MINOR>. Then a
+#                     deploy into a local directory, checked file by file: it
+#                     proves that `mvn deploy` goes to the configured repository
+#                     (the Opencast parent POM would send it to Sonatype Central)
+#                     and that the upload is what the release expects. Unsigned -
+#                     the signing key exists in release.yml only. The JARs are
+#                     attached to the run for 14 days.
+#
+# No secrets are used here.
+
+on:
+  pull_request:
+    branches: [develop, "r/**", "next/**"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".changeset/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jars-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tooling:
+    name: Release tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Unit tests of the release scripts
+        run: node --test scripts/release/
+
+      - name: Poms are in development state
+        run: node scripts/update-maven-versions.mjs --check
+
+  build:
+    name: Build (${{ matrix.state }} poms)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [development, release]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Stamp the poms like the release commit (runner only)
+        if: matrix.state == 'release'
+        run: node scripts/update-maven-versions.mjs --release
+
+      - name: Ensure .local-plugins exists
+        run: mkdir -p .local-plugins
+
+      - name: Setup Java for Maven
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Deploy into a local directory
+        # The release's deploy command, minus the signing profile, with the
+        # target repository replaced by a directory.
+        if: matrix.state == 'release'
+        run: >
+          ./mvnw --batch-mode --no-transfer-progress
+          -DdeployAtEnd=true -DskipTests
+          -Dskip.installnodepnpm=true -Dskip.pnpm=true -Dexec.skip=true
+          "-DaltDeploymentRepository=smoke::file://${RUNNER_TEMP}/maven-repo"
+          deploy
+
+      - name: Every expected file was deployed
+        if: matrix.state == 'release'
+        run: node scripts/release/plan.mjs --verify --no-signatures --repo "file://${RUNNER_TEMP}/maven-repo"
+
+      - name: Attach the JARs to the run
+        if: matrix.state == 'release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: management-ui-jars
+          path: |
+            apps/shell/target/*.jar
+            backend/*/target/*.jar
+            assemblies/management-ui-feature/target/feature/feature.xml
+          if-no-files-found: error
+          retention-days: 14

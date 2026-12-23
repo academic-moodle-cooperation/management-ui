@@ -35,3 +35,8 @@ jobs:
 
       - name: Verify changeset present (or no versioned-package changes)
         run: pnpm changeset status --since=origin/${{ github.base_ref }}
+
+      # The shell is an app on the Changesets ignore list, so `changeset status`
+      # does not see it; the backend is covered above (@oc-mui/product).
+      - name: Shell changes carry a changeset
+        run: node scripts/release/check-product-changeset.mjs "origin/${{ github.base_ref }}"
