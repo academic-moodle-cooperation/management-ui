@@ -13,7 +13,7 @@
   <groupId>org.amc.management</groupId>
   <artifactId>management-ui</artifactId>
   <packaging>pom</packaging>
-  <version>20.5.0-SNAPSHOT</version>
+  <version>20.9.1-SNAPSHOT</version>
 
   <name>Opencast Management UI</name>
   <description>The Opencast Management UI is an additional module for Opencast to allow video management related tasks.</description>
@@ -40,6 +40,19 @@
 
   <build>
     <plugins>
+      <!--
+        The Opencast parent POM publishes to Sonatype Central: it loads
+        central-publishing-maven-plugin as a build extension, which replaces the
+        deploy phase and ignores <distributionManagement>. We publish to the AMC
+        repository instead, so the extension is switched off here; `mvn deploy`
+        then uses the plain maven-deploy-plugin again. jars.yml proves it on every
+        pull request with a deploy into a local directory.
+      -->
+      <plugin>
+        <groupId>org.sonatype.central</groupId>
+        <artifactId>central-publishing-maven-plugin</artifactId>
+        <extensions>false</extensions>
+      </plugin>
       <plugin>
         <groupId>com.github.eirslett</groupId>
         <artifactId>frontend-maven-plugin</artifactId>

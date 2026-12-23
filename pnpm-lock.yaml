@@ -253,6 +253,8 @@ importers:
         specifier: ^8.3.5
         version: 8.3.5(@types/node@25.0.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
+  backend: {}
+
   packages/app-runtime:
     dependencies:
       '@oc-mui/plugin-system':
