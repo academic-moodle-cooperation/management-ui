@@ -1,5 +1,24 @@
 # @oc-mui/plugins
 
+## 1.0.7
+
+### Patch Changes
+
+- Updated dependencies [44cd16a]
+- Updated dependencies [dffdc0c]
+- Updated dependencies [fb1023f]
+- Updated dependencies [8a89d8a]
+- Updated dependencies [2da3731]
+- Updated dependencies [b709603]
+- Updated dependencies [b0aa107]
+- Updated dependencies [a78c4ab]
+  - @oc-mui/plugin-core-upload@1.1.6
+  - @oc-mui/plugin-core-episodes@1.4.0
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/plugin-core-series@1.3.1
+  - @oc-mui/plugin-admin-marketplace@1.2.4
+  - @oc-mui/plugin-example@1.0.6
+
 ## 1.0.6
 
 ### Patch Changes

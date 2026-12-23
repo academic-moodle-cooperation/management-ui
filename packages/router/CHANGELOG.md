@@ -1,5 +1,25 @@
 # @oc-mui/router
 
+## 1.1.5
+
+### Patch Changes
+
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- 7caa547: Opening a protected page without a session now leads to the login page on backends that answer anonymous API requests with a redirect to a single-sign-on login. Before, the browser followed that redirect into a cross-origin failure and the app showed the 503 "Couldn't verify your session" page. A 401/403 from the session check with no user is also redirected to login now instead of staying on "Checking authentication…".
+- 8c0ef37: Behind single sign-on, a deep link opened without a session now ends on the requested page after signing in, instead of on the app root. Before handing off to the identity provider, the login route remembers the requested path in the browser tab (only paths inside the app, for at most 10 minutes), and the first load with a signed-in session goes on to it. No configuration change is needed.
+- Updated dependencies [cd68248]
+- Updated dependencies [0f19da1]
+- Updated dependencies [3938b63]
+- Updated dependencies [8c15d98]
+- Updated dependencies [c6a9c8a]
+- Updated dependencies [50c33cf]
+- Updated dependencies [b0aa107]
+- Updated dependencies [bdd4c9b]
+- Updated dependencies [a78c4ab]
+- Updated dependencies [7caa547]
+  - @oc-mui/query@2.2.0
+  - @oc-mui/i18n@1.3.0
+
 ## 1.1.4
 
 ### Patch Changes

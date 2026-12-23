@@ -1,5 +1,15 @@
 # @oc-mui/plugin-testing
 
+## 1.0.6
+
+### Patch Changes
+
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- Updated dependencies [b0aa107]
+- Updated dependencies [5a1c795]
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/utils@1.3.1
+
 ## 1.0.5
 
 ### Patch Changes

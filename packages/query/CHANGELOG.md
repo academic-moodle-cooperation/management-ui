@@ -1,5 +1,26 @@
 # @oc-mui/query
 
+## 2.2.0
+
+### Minor Changes
+
+- cd68248: New `app.darkMode` setting (default `true`). Set it to `false` to keep the UI in the light appearance and hide the Light/Dark/System toggle in the header. `ThemeModeProvider` takes a matching `darkMode` prop, and `useThemeMode()` now reports `darkModeEnabled`; `setTheme` does nothing while dark mode is off.
+
+### Patch Changes
+
+- 0f19da1: Update dependencies to their latest minor and patch releases (`@eslint/js`, `typescript-eslint`, `globals`, `eslint-config-prettier`, `@tanstack/react-query-devtools`, `react-aria`, `react-stately`). No behaviour change.
+- 3938b63: Update dependencies to their latest minor and patch releases (`typescript-eslint`, `eslint-plugin-turbo`, `@tanstack/react-query-devtools`). No behaviour change.
+- 8c15d98: Update the GraphQL code generator to its next major releases. The generated hooks and types are unchanged.
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- bdd4c9b: A GraphQL error on a field of a single record no longer fails the whole request. When every error's path runs through a list entry (for example one event's publication URI failing to resolve), the fetcher logs a warning and returns the partial data, so the Videos and Series tables still load. Errors that concern the request as a whole, such as an authorization failure, still fail it.
+- 7caa547: Opening a protected page without a session now leads to the login page on backends that answer anonymous API requests with a redirect to a single-sign-on login. Before, the browser followed that redirect into a cross-origin failure and the app showed the 503 "Couldn't verify your session" page. A 401/403 from the session check with no user is also redirected to login now instead of staying on "Checking authentication…".
+- Updated dependencies [cd68248]
+- Updated dependencies [b0aa107]
+- Updated dependencies [5a1c795]
+  - @oc-mui/ui-config@2.1.0
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/utils@1.3.1
+
 ## 2.1.2
 
 ### Patch Changes

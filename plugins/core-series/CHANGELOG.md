@@ -1,5 +1,41 @@
 # @oc-mui/plugin-core-series
 
+## 1.3.1
+
+### Patch Changes
+
+- a78c4ab: A series title longer than 255 characters is no longer saved, neither when editing a series nor when creating one. A message asks to shorten it and to use the description for further detail. Opencast keeps at most 255 characters of a series title and used to cut the rest off without notice. Characters are counted as the database counts them, so an emoji counts as one.
+- Updated dependencies [cd68248]
+- Updated dependencies [5be0735]
+- Updated dependencies [dbffd15]
+- Updated dependencies [0f19da1]
+- Updated dependencies [3938b63]
+- Updated dependencies [b709603]
+- Updated dependencies [8c15d98]
+- Updated dependencies [c6a9c8a]
+- Updated dependencies [50c33cf]
+- Updated dependencies [b0aa107]
+- Updated dependencies [c5c3640]
+- Updated dependencies [709cebc]
+- Updated dependencies [5a1c795]
+- Updated dependencies [bdd4c9b]
+- Updated dependencies [a78c4ab]
+- Updated dependencies [7caa547]
+- Updated dependencies [9d0ff63]
+- Updated dependencies [8c0ef37]
+- Updated dependencies [550983b]
+- Updated dependencies [c53e08f]
+  - @oc-mui/ui@2.2.0
+  - @oc-mui/ui-config@2.1.0
+  - @oc-mui/query@2.2.0
+  - @oc-mui/plugin-core@1.2.1
+  - @oc-mui/i18n@1.3.0
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/router@1.1.5
+  - @oc-mui/store@1.2.1
+  - @oc-mui/providers@4.0.3
+  - @oc-mui/utils@1.3.1
+
 ## 1.3.0
 
 ### Minor Changes

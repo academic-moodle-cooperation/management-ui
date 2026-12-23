@@ -1,5 +1,13 @@
 # @oc-mui/plugin-system
 
+## 1.4.1
+
+### Patch Changes
+
+- b0aa107: Update the test environment `jsdom` to version 31. Development dependency only; no behaviour change.
+- 5a1c795: `PluginManager.register()` restores the plugin context when `initialize()` or `activate()` throws, so a failing plugin no longer lends its name to the ids registered after it. A plugin that registers another plugin from its own `initialize()` keeps its context afterwards.
+- @oc-mui/utils@1.3.1
+
 ## 1.4.0
 
 ### Minor Changes

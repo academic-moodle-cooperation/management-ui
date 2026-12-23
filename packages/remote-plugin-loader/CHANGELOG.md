@@ -1,5 +1,18 @@
 # @oc-mui/remote-plugin-loader
 
+## 1.4.0
+
+### Minor Changes
+
+- afba3d4: `loadAndRegister` now waits for a plugin's async `initialize()` before it resolves, so a config plugin that registers its `app:config` overlay after an `await` has done so before the caller re-reads the config. A rejected async `initialize()` is logged as a warning and added to `LoadResult.warnings` instead of going unhandled; the plugin stays registered. A new optional `registerAfter` promise holds a plugin's fragments, stylesheet and registration until it settles while the bundle is still fetched straight away, so a caller can fetch several plugins in parallel and register them in a fixed order.
+
+### Patch Changes
+
+- Updated dependencies [b0aa107]
+- Updated dependencies [5a1c795]
+  - @oc-mui/plugin-system@1.4.1
+  - @oc-mui/utils@1.3.1
+
 ## 1.3.0
 
 ### Minor Changes
