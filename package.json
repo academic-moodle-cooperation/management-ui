@@ -60,7 +60,7 @@
     "codegen:check": "pnpm --filter @oc-mui/query schema:validate && pnpm --filter @oc-mui/query codegen && git diff --exit-code -- packages/query/src/gql-generated.ts packages/query/src/schema-input-fields.generated.ts && pnpm --filter @oc-mui/query test:consumer-types",
     "line:derive": "node scripts/update-maven-versions.mjs",
     "line:check": "node scripts/update-maven-versions.mjs --check",
-    "test:release": "node --test scripts/release/"
+    "test:release": "node --test \"scripts/release/*.test.mjs\""
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",

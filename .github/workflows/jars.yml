@@ -54,7 +54,7 @@ jobs:
           node-version: "22"
 
       - name: Unit tests of the release scripts
-        run: node --test scripts/release/
+        run: node --test "scripts/release/*.test.mjs"
 
       - name: Poms are in development state
         run: node scripts/update-maven-versions.mjs --check
