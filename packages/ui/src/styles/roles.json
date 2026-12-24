@@ -592,9 +592,9 @@
       "kind": "role",
       "name": "--field-bg",
       "group": "Fields",
-      "meaning": "Fill of a field the user types into or picks a value in.",
+      "meaning": "Fill of a field the user types into or picks a value in, and of an unchecked box.",
       "fallback": "transparent (dark: `--input` at 30%)",
-      "readers": ["input", "textarea"],
+      "readers": ["input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "input",
@@ -628,6 +628,24 @@
         },
         {
           "case": "textarea",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "checkbox",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "checkbox",
           "form": "disabled",
           "states": ["rest"],
           "property": "background-color"
@@ -638,9 +656,9 @@
       "kind": "role",
       "name": "--field-border-color",
       "group": "Fields",
-      "meaning": "Line of a field.",
+      "meaning": "Line of a field, and of an unchecked box.",
       "fallback": "`--input`",
-      "readers": ["input", "textarea"],
+      "readers": ["input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "input",
@@ -662,6 +680,18 @@
         },
         {
           "case": "textarea",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["rest", "hover", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "checkbox",
           "form": "disabled",
           "states": ["rest"],
           "property": "border-top-color"
@@ -674,7 +704,7 @@
       "group": "Fields",
       "meaning": "Line of a field under the pointer.",
       "fallback": "the resting line",
-      "readers": ["input", "textarea"],
+      "readers": ["input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "input",
@@ -686,6 +716,12 @@
           "case": "textarea",
           "form": "plain",
           "states": ["hover"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["hover", "active"],
           "property": "border-top-color"
         }
       ]
@@ -696,7 +732,7 @@
       "group": "Fields",
       "meaning": "Line of a field that has the focus.",
       "fallback": "`--ring`",
-      "readers": ["input", "textarea"],
+      "readers": ["input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "input",
@@ -709,6 +745,102 @@
           "form": "plain",
           "states": ["focus-visible", "active"],
           "property": "border-top-color"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "border-top-color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--selected-bg",
+      "group": "Selected",
+      "meaning": "Fill of a part that shows the state \"selected\": a checked box.",
+      "fallback": "`--primary`",
+      "readers": ["checkbox"],
+      "shows": [
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ],
+      "moves": [
+        {
+          "case": "checkbox-checked",
+          "properties": ["border-top-color"]
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--selected-color",
+      "group": "Selected",
+      "meaning": "Colour of what stands on the selected fill: the check mark.",
+      "fallback": "`--primary-foreground`",
+      "readers": ["checkbox"],
+      "shows": [
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "name": "--selected-bg-hover",
+      "group": "Selected",
+      "meaning": "Selected fill under the pointer and while pressed.",
+      "fallback": "no change",
+      "readers": ["checkbox"],
+      "shows": [
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "invalid",
+          "states": ["hover", "active"],
+          "property": "background-color"
+        }
+      ],
+      "moves": [
+        {
+          "case": "checkbox-checked",
+          "properties": ["border-top-color"]
         }
       ]
     },
@@ -860,7 +992,7 @@
       "group": "Disabled",
       "meaning": "Fill of a disabled filled control.",
       "fallback": "no change (the fade only)",
-      "readers": ["button"],
+      "readers": ["button", "checkbox"],
       "shows": [
         {
           "case": "button-default",
@@ -879,6 +1011,18 @@
           "form": "disabled",
           "states": ["rest"],
           "property": "background-color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "background-color"
+        }
+      ],
+      "moves": [
+        {
+          "case": "checkbox-checked",
+          "properties": ["border-top-color"]
         }
       ]
     },
@@ -888,7 +1032,7 @@
       "group": "Disabled",
       "meaning": "Text colour on a disabled filled control.",
       "fallback": "no change (the fade only)",
-      "readers": ["button"],
+      "readers": ["button", "checkbox"],
       "shows": [
         {
           "case": "button-default",
@@ -904,6 +1048,12 @@
         },
         {
           "case": "button-destructive",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "color"
+        },
+        {
+          "case": "checkbox-checked",
           "form": "disabled",
           "states": ["rest"],
           "property": "color"
@@ -916,7 +1066,7 @@
       "group": "Disabled",
       "meaning": "Line of a disabled control.",
       "fallback": "no change (the fade only)",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "button-outline",
@@ -932,6 +1082,12 @@
         },
         {
           "case": "textarea",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "checkbox",
           "form": "disabled",
           "states": ["rest"],
           "property": "border-top-color"
@@ -944,7 +1100,7 @@
       "group": "Invalid",
       "meaning": "Line of a control whose value is invalid.",
       "fallback": "`--destructive`",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "button-default",
@@ -990,6 +1146,12 @@
         },
         {
           "case": "textarea",
+          "form": "invalid",
+          "states": ["rest", "hover", "focus-visible", "active"],
+          "property": "border-top-color"
+        },
+        {
+          "case": "checkbox",
           "form": "invalid",
           "states": ["rest", "hover", "focus-visible", "active"],
           "property": "border-top-color"
@@ -1002,7 +1164,7 @@
       "group": "Focus",
       "meaning": "Colour of the focus line.",
       "fallback": "`--ring`",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "button-default",
@@ -1051,6 +1213,18 @@
           "form": "plain",
           "states": ["focus-visible", "active"],
           "property": "outline-color"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-color"
         }
       ]
     },
@@ -1060,7 +1234,7 @@
       "group": "Focus",
       "meaning": "Colour of the distance between a control and its focus line.",
       "fallback": "transparent",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "with": {
         "--focus-line-offset": "2px"
       },
@@ -1120,6 +1294,20 @@
           "states": ["focus-visible", "active"],
           "property": "box-shadow",
           "match": "contains"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
         }
       ],
       "moves": [
@@ -1154,6 +1342,14 @@
         {
           "case": "textarea",
           "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "checkbox",
+          "properties": ["outline-offset", "box-shadow"]
+        },
+        {
+          "case": "checkbox-checked",
+          "properties": ["outline-offset", "box-shadow"]
         }
       ]
     },
@@ -1163,7 +1359,7 @@
       "group": "Focus",
       "meaning": "Colour of the focus halo.",
       "fallback": "`--ring` at 50%",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "button-default",
@@ -1211,6 +1407,20 @@
           "case": "textarea",
           "form": "plain",
           "states": ["focus-visible", "active"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
           "property": "box-shadow",
           "match": "contains"
         }
@@ -1222,7 +1432,7 @@
       "group": "Focus",
       "meaning": "Colour of the focus halo of an invalid control, and of the dangerous action.",
       "fallback": "`--destructive` at 20% (dark: at 40%)",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "shows": [
         {
           "case": "button-default",
@@ -1284,6 +1494,20 @@
           "case": "textarea",
           "form": "invalid",
           "states": ["focus-visible", "active"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "checkbox",
+          "form": "invalid",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "invalid",
+          "states": ["focus-visible"],
           "property": "box-shadow",
           "match": "contains"
         }
@@ -1640,7 +1864,7 @@
       "group": "Controls",
       "meaning": "Opacity of a disabled control.",
       "fallback": "0.5",
-      "readers": ["button", "input", "textarea", "label"],
+      "readers": ["button", "input", "textarea", "label", "checkbox"],
       "test": "0.77",
       "shows": [
         {
@@ -1696,6 +1920,18 @@
           "form": "disabled",
           "states": ["rest"],
           "property": "opacity"
+        },
+        {
+          "case": "checkbox",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "disabled",
+          "states": ["rest"],
+          "property": "opacity"
         }
       ]
     },
@@ -1705,7 +1941,7 @@
       "group": "Focus",
       "meaning": "Width of the focus halo.",
       "fallback": "3px",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "test": "5px",
       "shows": [
         {
@@ -1771,6 +2007,22 @@
           "property": "box-shadow",
           "match": "contains",
           "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
         }
       ]
     },
@@ -1780,7 +2032,7 @@
       "group": "Focus",
       "meaning": "Width of the focus line. With 0px there is no line, only the halo.",
       "fallback": "0px",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "test": "2px",
       "shows": [
         {
@@ -1894,6 +2146,34 @@
           "property": "box-shadow",
           "match": "contains",
           "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-width"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 5px"
         }
       ]
     },
@@ -1903,7 +2183,7 @@
       "group": "Focus",
       "meaning": "Distance between a control and its focus line.",
       "fallback": "0px",
-      "readers": ["button", "input", "textarea"],
+      "readers": ["button", "input", "textarea", "checkbox"],
       "test": "4px",
       "shows": [
         {
@@ -2014,6 +2294,34 @@
           "case": "textarea",
           "form": "plain",
           "states": ["focus-visible", "active"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "checkbox",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "box-shadow",
+          "match": "contains",
+          "expect": "0px 0px 0px 7px"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
+          "property": "outline-offset"
+        },
+        {
+          "case": "checkbox-checked",
+          "form": "plain",
+          "states": ["focus-visible"],
           "property": "box-shadow",
           "match": "contains",
           "expect": "0px 0px 0px 7px"

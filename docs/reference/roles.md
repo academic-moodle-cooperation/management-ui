@@ -8,7 +8,7 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 
 ## Roles
 
-40 names.
+43 names.
 
 ### The primary action
 
@@ -63,10 +63,18 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--field-bg` | Fill of a field the user types into or picks a value in. | transparent (dark: `--input` at 30%) | input, textarea |
-| `--field-border-color` | Line of a field. | `--input` | input, textarea |
-| `--field-border-color-hover` | Line of a field under the pointer. | the resting line | input, textarea |
-| `--field-border-color-focus` | Line of a field that has the focus. | `--ring` | input, textarea |
+| `--field-bg` | Fill of a field the user types into or picks a value in, and of an unchecked box. | transparent (dark: `--input` at 30%) | input, textarea, checkbox |
+| `--field-border-color` | Line of a field, and of an unchecked box. | `--input` | input, textarea, checkbox |
+| `--field-border-color-hover` | Line of a field under the pointer. | the resting line | input, textarea, checkbox |
+| `--field-border-color-focus` | Line of a field that has the focus. | `--ring` | input, textarea, checkbox |
+
+### Selected
+
+| Name | What it is | Default | Read by |
+|---|---|---|---|
+| `--selected-bg` | Fill of a part that shows the state "selected": a checked box. | `--primary` | checkbox |
+| `--selected-color` | Colour of what stands on the selected fill: the check mark. | `--primary-foreground` | checkbox |
+| `--selected-bg-hover` | Selected fill under the pointer and while pressed. | no change | checkbox |
 
 ### Text
 
@@ -81,24 +89,24 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--disabled-bg` | Fill of a disabled filled control. | no change (the fade only) | button |
-| `--disabled-color` | Text colour on a disabled filled control. | no change (the fade only) | button |
-| `--disabled-border-color` | Line of a disabled control. | no change (the fade only) | button, input, textarea |
+| `--disabled-bg` | Fill of a disabled filled control. | no change (the fade only) | button, checkbox |
+| `--disabled-color` | Text colour on a disabled filled control. | no change (the fade only) | button, checkbox |
+| `--disabled-border-color` | Line of a disabled control. | no change (the fade only) | button, input, textarea, checkbox |
 
 ### Invalid
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--invalid-border-color` | Line of a control whose value is invalid. | `--destructive` | button, input, textarea |
+| `--invalid-border-color` | Line of a control whose value is invalid. | `--destructive` | button, input, textarea, checkbox |
 
 ### Focus
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--focus-line-color` | Colour of the focus line. | `--ring` | button, input, textarea |
-| `--focus-line-offset-color` | Colour of the distance between a control and its focus line. | transparent | button, input, textarea |
-| `--focus-ring-color` | Colour of the focus halo. | `--ring` at 50% | button, input, textarea |
-| `--focus-ring-color-invalid` | Colour of the focus halo of an invalid control, and of the dangerous action. | `--destructive` at 20% (dark: at 40%) | button, input, textarea |
+| `--focus-line-color` | Colour of the focus line. | `--ring` | button, input, textarea, checkbox |
+| `--focus-line-offset-color` | Colour of the distance between a control and its focus line. | transparent | button, input, textarea, checkbox |
+| `--focus-ring-color` | Colour of the focus halo. | `--ring` at 50% | button, input, textarea, checkbox |
+| `--focus-ring-color-invalid` | Colour of the focus halo of an invalid control, and of the dangerous action. | `--destructive` at 20% (dark: at 40%) | button, input, textarea, checkbox |
 
 ## Shared measures
 
@@ -115,12 +123,12 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 | `--control-font-size` | Font size of a control's text. A text field reads it from the `md` breakpoint up; below, it keeps 1rem. | 0.875rem | button, input, textarea |
 | `--control-line-height` | Line height of a control's label. A text field reads it from the `md` breakpoint up. | 1.25rem at a font size of 0.875rem | button, input, textarea |
 | `--control-border-width` | Width of the line around a control. | 1px | button, input, textarea |
-| `--control-opacity-disabled` | Opacity of a disabled control. | 0.5 | button, input, textarea, label |
+| `--control-opacity-disabled` | Opacity of a disabled control. | 0.5 | button, input, textarea, label, checkbox |
 
 ### Focus
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--focus-ring-width` | Width of the focus halo. | 3px | button, input, textarea |
-| `--focus-line-width` | Width of the focus line. With 0px there is no line, only the halo. | 0px | button, input, textarea |
-| `--focus-line-offset` | Distance between a control and its focus line. | 0px | button, input, textarea |
+| `--focus-ring-width` | Width of the focus halo. | 3px | button, input, textarea, checkbox |
+| `--focus-line-width` | Width of the focus line. With 0px there is no line, only the halo. | 0px | button, input, textarea, checkbox |
+| `--focus-line-offset` | Distance between a control and its focus line. | 0px | button, input, textarea, checkbox |
