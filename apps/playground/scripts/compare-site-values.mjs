@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * Compares the values the plugin-pages tier (`tests/plugin-pages/`) read at
- * each button, between two runs:
+ * each element, between two runs:
  *
  *   node apps/playground/scripts/compare-site-values.mjs tmp/gallery/base/plugin-pages tmp/gallery/head/plugin-pages
  *
  * Each folder holds one `values-<engine>.json`: `<scheme>/<site>/<state>` to
- * the computed values of the button and of the icon inside it. Exit code 1
+ * the computed values of the element (the key `button`) and of the icon
+ * inside it. Exit code 1
  * when a value differs or a measurement exists on one side only.
  */
 import { readFileSync, readdirSync } from "node:fs";

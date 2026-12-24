@@ -2,7 +2,7 @@
 
 For contributors who change how a base component of `@oc-mui/ui` looks. Afterwards you'll know where the look lives, how to add a state, a role or a style, and which checks hold you to the rules.
 
-The decision behind this page is [ADR-004](../reference/decisions/004-component-look-as-role-stylesheet.md). The move happens one component at a time; the button is the first. A component that has not moved yet still carries its look in utility classes, and nothing on this page applies to it.
+The decision behind this page is [ADR-004](../reference/decisions/004-component-look-as-role-stylesheet.md). The move happens one component at a time. Moved so far: the button, the input, the textarea and the label. A component that has not moved yet still carries its look in utility classes, and nothing on this page applies to it.
 
 ## Where the look lives
 
@@ -13,7 +13,7 @@ A moved component has two halves.
 | Structure | `packages/ui/src/components/ui/<component>.tsx` | The element, the marks the stylesheet selects on, and mechanics: layout, that text does not wrap, that an icon does not shrink |
 | Look | `packages/ui/src/styles/parts/<component>.css` | Colours, lines, radii, paddings, type and the look of every state |
 
-The marks are class names in the naming of shadcn/ui: `cn-button`, `cn-button-variant-outline`, `cn-button-size-sm`. `buttonVariants()` returns them, so an element that only uses `buttonVariants()` carries the look.
+The marks are class names in the naming of shadcn/ui: `cn-button`, `cn-button-variant-outline`, `cn-button-size-sm`. `buttonVariants()` returns them, so an element that only uses `buttonVariants()` carries the look. A component without variants has one mark: `cn-input`, `cn-textarea`, `cn-label`.
 
 `globals.css` imports every stylesheet into the cascade layer `ui.parts`. That layer sits below `plugins` and below `utilities`, so a class a caller passes wins in every state ([Styling → Load order](../extend/styling.md#load-order)).
 
@@ -31,7 +31,7 @@ Every read of a role carries the default look as its fallback: `var(--action-pri
 
 A control has more states than values: under the pointer, with keyboard focus, pressed, invalid, disabled. A theme may give any of them a colour, and most themes give few. Each state therefore has to fall back to what the component would show anyway.
 
-The button does that with a chain of private names per property. For the fill:
+The button does that with a chain of private names per property; the input and the textarea do the same for their line and their text. For the button's fill:
 
 ```css
 .cn-button {
@@ -135,7 +135,7 @@ A role is a promise to every theme. Add one only when a design states the value 
    | `kind` | `role` for a colour, `measure` for a size several components share. A measure also carries `test`, the value the check sets |
    | `fallback` | What shows while no theme sets the name, in words for the reference page |
    | `readers` | The stylesheets that read the name |
-   | `shows` | Where the value must show: a case of the `roles` fixture, its form (`plain`, `disabled`, `invalid`), the states, and the computed property. `"match": "contains"` is for a value inside a longer one, such as a colour in `box-shadow`; `"expect"` replaces the test value where the property shows something derived from it (a spread of `0px 0px 0px 5px`) |
+   | `shows` | Where the value must show: a case of the `roles` fixture, its form (`plain`, `disabled`, `invalid`), the states, and the computed property. `"pseudo": "::placeholder"` reads the property from that pseudo-element of the case. `"match": "contains"` is for a value inside a longer one, such as a colour in `box-shadow`; `"expect"` replaces the test value where the property shows something derived from it (a spread of `0px 0px 0px 5px`) |
    | `moves` | A list of `{ "case", "properties" }`: properties that may also change on that case when the name is set, because they are derived from it. What may move on a variant may move on its other sizes too |
    | `with` | A map of other names and values the check sets alongside, when the value alone draws nothing |
 
@@ -144,6 +144,8 @@ A role is a promise to every theme. Add one only when a design states the value 
 6. **Measure it**: `check-roles.mjs` sets the name alone and reads the cases (below).
 
 A size is a shared measure only if the design states it once and at least two components read it: the height of a control, the width of the focus line. A size that belongs to one component is a plain declaration in its stylesheet, and a style changes it.
+
+A component does not have to read a shared measure everywhere. The text of an input and of a textarea is 1rem below the `md` breakpoint, because a phone zooms into a field with smaller text; only from `md` up do they read `--control-font-size`. Say such a limit in the `meaning` of the name, so that it reaches the reference page.
 
 Renaming or removing a role breaks every theme that sets it. The list is not stable before the major version of `@oc-mui/ui` that completes the move; after it, a rename is a major change.
 
@@ -195,7 +197,7 @@ The order that kept the button's move provable:
 1. Add what the component needs to the gallery first, and take the baseline from the base branch.
 2. Write the stylesheet from the utility classes, value by value. Keep quirks: a wanted fix is its own pull request, before or after the move.
 3. Replace the look classes in the component by the marks; keep structure and mechanics.
-4. Compare. Every difference is either a mistake in the stylesheet or a place inside `@oc-mui/ui` where a class now wins that used to lose. Give such a place its old look back in its own classes, as the calendar's month navigation does.
+4. Compare. Every difference is either a mistake in the stylesheet or a place inside `@oc-mui/ui` where a class now wins that used to lose. Give such a place its old look back in its own classes, as the calendar's month navigation and the sidebar's input do.
 5. List the roles, measure them, and list the call sites outside `@oc-mui/ui` where a class on the component now wins.
 
 ## See also

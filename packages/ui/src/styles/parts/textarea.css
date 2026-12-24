@@ -1,0 +1,171 @@
+/*
+ * Textarea: the look.
+ *
+ * The component (`components/ui/textarea.tsx`) carries structure, mechanics and
+ * the mark this sheet selects on:
+ *
+ *   .cn-textarea           the text area
+ *
+ * `globals.css` imports this file into the cascade layer `ui.parts`, below
+ * every plugin stylesheet and every utility class: a class of the caller wins
+ * in every state.
+ *
+ * WHO CHANGES WHAT
+ *
+ * - A theme sets roles and shared measures on the root element. Every value
+ *   this sheet takes from a theme is `var(--role, <the default look>)`; with
+ *   no role set the field looks as it always did. The names are listed in
+ *   `../roles.json`. The field roles (`--field-…`) are shared by every part
+ *   the user types into or picks a value in.
+ * - A style (`ui.style`) changes what belongs to this part alone: paddings
+ *   and the smallest height. Those are the plain declarations below.
+ *
+ * HOW THE STATES WORK
+ *
+ * As in `button.css`: line and text are each declared once, as a chain of
+ * private custom properties (`--_textarea-…`, no part of any contract):
+ *
+ *   border-color: var(--_textarea-line-off, var(--_textarea-line-bad, var(--_textarea-line-now)));
+ *
+ *   --_textarea-line-now   the resting line; pointer and focus assign it again
+ *   --_textarea-line-bad   filled while invalid
+ *   --_textarea-line-off   filled while disabled
+ *   --_textarea-fg-off     filled while disabled; empty, the text keeps the
+ *                         inherited colour
+ *
+ * A field has no look of its own while pressed: a press focuses it. The fill
+ * has no state, so it reads its role directly.
+ *
+ * THE FONT SIZE
+ *
+ * Below the `md` breakpoint the text is 1rem and reads no measure: a phone
+ * zooms into a field whose text is smaller than 16px. From `md` up the field
+ * reads `--control-font-size` and `--control-line-height` like a button.
+ *
+ * FOCUS is the line and halo described in `button.css`, with the same roles.
+ */
+
+/* prettier-ignore */
+@property --_textarea-line { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-focus { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-invalid { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-bad { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-line-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-fg-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-fg-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-halo { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_textarea-halo-invalid { syntax: "*"; inherits: false; }
+
+/* ------------------------------------------------- base and the chains */
+
+.cn-textarea {
+  --_textarea-line: var(--field-border-color, var(--input));
+  --_textarea-line-hover: var(--field-border-color-hover);
+  --_textarea-line-focus: var(--field-border-color-focus, var(--ring));
+  --_textarea-line-invalid: var(--invalid-border-color, var(--destructive));
+  --_textarea-line-disabled: var(--disabled-border-color);
+  --_textarea-fg-disabled: var(--text-disabled);
+  --_textarea-halo: var(--focus-ring-color, color-mix(in oklab, var(--ring) 50%, transparent));
+  --_textarea-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 20%, transparent)
+  );
+
+  --_textarea-line-now: var(--_textarea-line);
+
+  background-color: var(--field-bg, transparent);
+  color: var(--_textarea-fg-off);
+  border-color: var(--_textarea-line-off, var(--_textarea-line-bad, var(--_textarea-line-now)));
+
+  min-height: 4rem;
+  padding-inline: 0.75rem;
+  padding-block: 0.5rem;
+  border-style: solid;
+  border-width: var(--control-border-width, 1px);
+  border-radius: var(--control-radius, calc(var(--radius) - 2px));
+  font-size: 1rem;
+  line-height: 1.5;
+  outline-style: none;
+  transition-property: color, box-shadow;
+  transition-timing-function: var(--default-transition-timing-function);
+  transition-duration: var(--default-transition-duration);
+  --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+@media (width >= 48rem) {
+  .cn-textarea {
+    font-size: var(--control-font-size, 0.875rem);
+    line-height: var(--control-line-height, calc(1.25 / 0.875));
+  }
+}
+.cn-textarea:is(.dark *) {
+  background-color: var(--field-bg, color-mix(in oklab, var(--input) 30%, transparent));
+  --_textarea-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 40%, transparent)
+  );
+}
+
+.cn-textarea::placeholder {
+  color: var(--text-placeholder, var(--muted-foreground));
+}
+
+/* -------------------------------------------------------------- states */
+
+/* Order: pointer, keyboard focus, invalid, disabled. The chains in the base
+   rule decide which value shows; these rules only fill them. */
+
+@media (hover: hover) {
+  .cn-textarea:hover {
+    --_textarea-line-now: var(--_textarea-line-hover, var(--_textarea-line));
+  }
+}
+
+.cn-textarea:focus-visible {
+  --_textarea-line-now: var(--_textarea-line-focus);
+  outline-style: solid;
+  outline-width: var(--focus-line-width, 0px);
+  outline-color: var(--focus-line-color, var(--ring));
+  outline-offset: var(--focus-line-offset, 0px);
+  --tw-ring-color: var(--_textarea-halo);
+  /* Line and distance are Tailwind's "ring offset": the halo, and a ring a
+     caller adds with `ring-*`, start outside of them. */
+  --tw-ring-offset-width: calc(var(--focus-line-offset, 0px) + var(--focus-line-width, 0px));
+  --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+    var(--focus-line-offset-color, transparent);
+  --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+    calc(var(--focus-ring-width, 3px) + var(--tw-ring-offset-width))
+    var(--tw-ring-color, currentcolor);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+.cn-textarea[aria-invalid="true"] {
+  --_textarea-line-bad: var(--_textarea-line-invalid);
+  --_textarea-halo: var(--_textarea-halo-invalid);
+  --tw-ring-color: var(--_textarea-halo);
+}
+
+/* Disabled: the fade as before, and a colour of its own where a role says so. */
+.cn-textarea:disabled {
+  --_textarea-line-off: var(--_textarea-line-disabled);
+  --_textarea-fg-off: var(--_textarea-fg-disabled);
+  opacity: var(--control-opacity-disabled, 0.5);
+}

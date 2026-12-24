@@ -77,7 +77,13 @@ const PROPERTIES = [
   "outline-width",
   "outline-color",
   "outline-offset",
+  // A property of a pseudo-element: `<pseudo> <property>`. A place of the
+  // contract names it with `"pseudo"` next to `"property"`.
+  "::placeholder color",
 ];
+
+/** The entry of PROPERTIES a place of the contract is read from. */
+const propertyOf = (show) => (show.pseudo ? `${show.pseudo} ${show.property}` : show.property);
 
 // The value a name is set to: a colour nothing else uses for a role, the
 // contract's own test value for a measure.
@@ -102,7 +108,15 @@ const readAll = (element, { properties, sheets }) => {
   }
   const read = () => {
     const computed = getComputedStyle(element);
-    return properties.map((name) => computed.getPropertyValue(name));
+    return properties.map((name) => {
+      const [pseudo, property] = name.split(" ");
+      if (!property) return computed.getPropertyValue(name);
+      // Only where the pseudo-element exists: on any other element the
+      // browser answers with the element's own inherited value.
+      return pseudo === "::placeholder" && !element.matches("input, textarea")
+        ? ""
+        : getComputedStyle(element, pseudo).getPropertyValue(property);
+    });
   };
   style.textContent = "";
   const base = read();
@@ -124,7 +138,7 @@ for (const entry of names) {
     for (const state of show.states) {
       for (const mode of values.modes.split(",")) {
         places.set(
-          `${entry.name} ${mode} ${show.case}|${show.form} ${state} ${show.property}`,
+          `${entry.name} ${mode} ${show.case}|${show.form} ${state} ${propertyOf(show)}`,
           false,
         );
       }
@@ -181,21 +195,22 @@ function judge(found, entry, { mode, id, kase, state, base, now }) {
   const expected = new Set();
   for (const show of entry.shows) {
     if (`${show.case}|${show.form}` !== id || !show.states.includes(state)) continue;
-    expected.add(show.property);
-    const place = `${name} ${mode} ${id} ${state} ${show.property}`;
-    const got = now[PROPERTIES.indexOf(show.property)];
+    const property = propertyOf(show);
+    expected.add(property);
+    const place = `${name} ${mode} ${id} ${state} ${property}`;
+    const got = now[PROPERTIES.indexOf(property)];
     const want = show.expect ?? entry.test;
     const taken = show.match === "contains" ? got.includes(want) : got === want;
     if (taken) found.push({ name, kind: "takes", place });
     else {
-      const line = `${where(show.property)}: wanted ${want}, got ${got}`;
+      const line = `${where(property)}: wanted ${want}, got ${got}`;
       found.push({ name, kind: "missed", line, place });
     }
   }
   const allowed = new Set(
     [
       ...(entry.moves ?? []),
-      ...entry.shows.map((show) => ({ case: show.case, properties: [show.property] })),
+      ...entry.shows.map((show) => ({ case: show.case, properties: [propertyOf(show)] })),
     ]
       // What may move on a variant may move on its other sizes too.
       .filter((move) => move.case === kase || kase.startsWith(`${move.case}@`))
