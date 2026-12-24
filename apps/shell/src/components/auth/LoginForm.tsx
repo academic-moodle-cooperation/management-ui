@@ -41,21 +41,10 @@ import {
   Label,
 } from "@oc-mui/ui/components";
 
+import { safeRedirect } from "./safeRedirect";
+
 /** Spring Security form-login processing endpoint (proxied in dev). */
 const SPRING_SECURITY_CHECK_URL = "/j_spring_security_check";
-
-/**
- * Only allow same-origin relative redirects (must start with a single
- * `/`). Anything else — absolute URLs, protocol-relative `//evil.com` —
- * is rejected in favour of the app base, to avoid an open-redirect.
- */
-const safeRedirect = (redirect: string): string => {
-  const base = import.meta.env.BASE_URL || "/";
-  if (redirect.startsWith("/") && !redirect.startsWith("//")) {
-    return redirect;
-  }
-  return base;
-};
 
 export function LoginForm({ redirect }: LoginFormComponentProps) {
   const { t } = useTranslation();
