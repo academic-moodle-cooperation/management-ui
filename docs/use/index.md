@@ -11,7 +11,7 @@ No setup knowledge needed: someone has deployed the UI, you have a link and an a
 - [Edit metadata](./edit-metadata.md) — change a recording's title, date, and other fields.
 - [Upload a video](./upload.md) — add new material and see what happens to it.
 - [Work with series](./series.md) — create a series and manage what belongs to it.
-- [Delete a video](./delete-a-video.md) — the trash versus permanent removal.
+- [Delete a video](./delete-a-video.md) — what deleting does and when it is refused.
 
 ## Look it up
 

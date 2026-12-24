@@ -8,7 +8,7 @@ import { useAppConfig } from "./useAppConfig";
 /**
  * Permanent, index-level deletion of an event — the stock top-level
  * `deleteEvent` mutation (`IndexService.removeEvent`), as opposed to the custom
- * `mui.deleteEvent` soft delete that moves the event into the trash series.
+ * `mui.deleteEvent`, which runs Opencast's delete behind a write-access check.
  *
  * Hand-written rather than generated, on purpose. `packages/query`'s codegen
  * introspects a **live** endpoint, so regenerating for one mutation also pulls in

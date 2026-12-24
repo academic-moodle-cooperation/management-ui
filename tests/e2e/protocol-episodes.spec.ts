@@ -222,8 +222,7 @@ test("[VID-38] Delete runs the configured delete workflow, and Cancel really can
   // "Buttons die hinter den 3 Punkten versteckt sind funktionieren nicht".
   //
   // There is exactly one delete action (#410): it calls `mui.deleteEvent`
-  // (MuiDeleteEvent), whose behaviour the deployment configures — typically a
-  // trash series, so the recording is hidden rather than destroyed. The
+  // (MuiDeleteEvent), which deletes permanently behind a write-access check. The
   // index-level removal is never offered in the UI, so this asserts which
   // mutation the UI picks, not just that the row disappears.
   const backend = await installMockBackend(page, {
