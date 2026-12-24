@@ -15,7 +15,7 @@ import type { Locator, Page } from "@playwright/test";
  * (docs/contribute/visual-proof.md).
  *
  * Not a test in the assert-something sense. Each case drives the shell to one
- * scene in which buttons, text fields and labels of a plugin show that carry
+ * scene in which buttons, text fields, checkboxes and labels of a plugin show that carry
  * classes of their own, and writes two things: a capture of the viewport, and
  * computed values of each such element and of the icon inside it, at rest,
  * under the pointer and, for a text field, with focus. Two runs, a baseline
@@ -180,6 +180,7 @@ const PROPERTIES = [
   "font-weight",
   "opacity",
   "margin-left",
+  "margin-top",
 ];
 
 async function read(locator: Locator) {
@@ -315,6 +316,12 @@ for (const scheme of ["light", "dark"] as const) {
       await site("dev-force-label", page.locator("label[for='dev-force']"), { pointer: false });
       await site("dev-risk-label", page.locator("label[for='dev-risk-ack']"), { pointer: false });
       await site("search", page.getByPlaceholder("Search…"), { focus: true });
+      // Two checkboxes, the second with a class of its own, then checked.
+      await site("dev-force", page.locator("#dev-force"), { focus: true });
+      const ack = page.locator("#dev-risk-ack");
+      await site("dev-risk-ack", ack, { focus: true });
+      await ack.click();
+      await site("dev-risk-ack-checked", ack, { focus: true });
     });
 
     test(`marketplace, loading from a URL — ${scheme}`, async () => {
@@ -336,6 +343,9 @@ for (const scheme of ["light", "dark"] as const) {
       await site("install-loading", installButton, { pointer: false });
       // The field is disabled while loading as well.
       await site("dev-url-loading", page.locator("#dev-url"), { pointer: false });
+      // And so are the checkboxes, one of them checked.
+      await site("dev-force-loading", page.locator("#dev-force"), { pointer: false });
+      await site("dev-risk-ack-loading", page.locator("#dev-risk-ack"), { pointer: false });
     });
 
     test(`marketplace, remove a theme — ${scheme}`, async () => {

@@ -120,6 +120,10 @@ export function CheckboxSection() {
           <Checkbox id="gallery-check-on-invalid" defaultChecked aria-invalid />
           <Label htmlFor="gallery-check-on-invalid">Checked, invalid</Label>
         </div>
+        <div className="flex items-center gap-2">
+          <Checkbox id="gallery-check-mixed" checked="indeterminate" />
+          <Label htmlFor="gallery-check-mixed">Indeterminate</Label>
+        </div>
       </Row>
     </Section>
   );
