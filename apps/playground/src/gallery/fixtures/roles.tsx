@@ -1,4 +1,11 @@
-import { Button, type ButtonSize, type ButtonVariant } from "@oc-mui/ui/components";
+import {
+  Button,
+  Input,
+  Label,
+  Textarea,
+  type ButtonSize,
+  type ButtonVariant,
+} from "@oc-mui/ui/components";
 
 import { PlusIcon } from "../icons";
 import { marks } from "../marks";
@@ -10,10 +17,13 @@ import { Row, Section } from "../Section";
  * measure, the cases where its value must show (`"case": "button-outline"`,
  * `"form": "disabled"`); `scripts/check-roles.mjs` sets each name alone on the
  * root element and reads these elements. A case is `<component>-<variant>`,
- * and `<component>-<variant>@<size>` for a size other than the default.
+ * and `<component>-<variant>@<size>` for a size other than the default; a
+ * component without variants is its own case (`input`).
  *
  * Every component whose look is a stylesheet is rendered here plain, disabled
- * and invalid, with nothing passed to it. A probe: it is left out of the
+ * and invalid, with nothing passed to it. The fields are empty, so that their
+ * placeholder shows. A label has no state of its own: "disabled" is a label
+ * inside a disabled group. A probe: it is left out of the
  * captures and the dump of computed values.
  */
 
@@ -63,6 +73,32 @@ export function RolesFixture() {
           ))}
         </Row>
       ))}
+      {FORMS.map((form) => (
+        <Row key={form} label={`Fields, ${form}`}>
+          <Input
+            className="w-40"
+            placeholder="Placeholder"
+            aria-label="Input"
+            {...state(form)}
+            {...marks(`input|${form}`)}
+          />
+          <Textarea
+            className="w-40"
+            placeholder="Placeholder"
+            aria-label="Textarea"
+            {...state(form)}
+            {...marks(`textarea|${form}`)}
+          />
+        </Row>
+      ))}
+      <Row label="Label, plain">
+        <Label {...marks("label|plain")}>Label</Label>
+      </Row>
+      <Row label="Label, disabled">
+        <div className="group" data-disabled="true">
+          <Label {...marks("label|disabled")}>Label</Label>
+        </div>
+      </Row>
     </Section>
   );
 }

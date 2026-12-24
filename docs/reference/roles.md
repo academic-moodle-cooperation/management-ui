@@ -8,7 +8,7 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 
 ## Roles
 
-35 names.
+40 names.
 
 ### The primary action
 
@@ -59,13 +59,23 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 | `--action-tertiary-color-hover` | Text colour of the tertiary action under the pointer and while pressed. | `--accent-foreground` | button |
 | `--action-tertiary-bg-pressed` | Fill of the tertiary action while pressed. | the hover role; without one, no change | button |
 
+### Fields
+
+| Name | What it is | Default | Read by |
+|---|---|---|---|
+| `--field-bg` | Fill of a field the user types into or picks a value in. | transparent (dark: `--input` at 30%) | input, textarea |
+| `--field-border-color` | Line of a field. | `--input` | input, textarea |
+| `--field-border-color-hover` | Line of a field under the pointer. | the resting line | input, textarea |
+| `--field-border-color-focus` | Line of a field that has the focus. | `--ring` | input, textarea |
+
 ### Text
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
 | `--text-link` | Colour of text that is a link. | `--primary` | button |
 | `--text-link-hover` | Colour of a link under the pointer and while pressed. | no change | button |
-| `--text-disabled` | Colour of disabled text that stands on no fill of its own. | no change (the fade only) | button |
+| `--text-disabled` | Colour of disabled text that stands on no fill of its own. | no change (the fade only) | button, input, textarea |
+| `--text-placeholder` | Colour of the placeholder in an empty field. | `--muted-foreground` | input, textarea |
 
 ### Disabled
 
@@ -73,22 +83,22 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 |---|---|---|---|
 | `--disabled-bg` | Fill of a disabled filled control. | no change (the fade only) | button |
 | `--disabled-color` | Text colour on a disabled filled control. | no change (the fade only) | button |
-| `--disabled-border-color` | Line of a disabled control. | no change (the fade only) | button |
+| `--disabled-border-color` | Line of a disabled control. | no change (the fade only) | button, input, textarea |
 
 ### Invalid
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--invalid-border-color` | Line of a control whose value is invalid. | `--destructive` | button |
+| `--invalid-border-color` | Line of a control whose value is invalid. | `--destructive` | button, input, textarea |
 
 ### Focus
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--focus-line-color` | Colour of the focus line. | `--ring` | button |
-| `--focus-line-offset-color` | Colour of the distance between a control and its focus line. | transparent | button |
-| `--focus-ring-color` | Colour of the focus halo. | `--ring` at 50% | button |
-| `--focus-ring-color-invalid` | Colour of the focus halo of an invalid control, and of the dangerous action. | `--destructive` at 20% (dark: at 40%) | button |
+| `--focus-line-color` | Colour of the focus line. | `--ring` | button, input, textarea |
+| `--focus-line-offset-color` | Colour of the distance between a control and its focus line. | transparent | button, input, textarea |
+| `--focus-ring-color` | Colour of the focus halo. | `--ring` at 50% | button, input, textarea |
+| `--focus-ring-color-invalid` | Colour of the focus halo of an invalid control, and of the dangerous action. | `--destructive` at 20% (dark: at 40%) | button, input, textarea |
 
 ## Shared measures
 
@@ -98,19 +108,19 @@ A **role** is a colour named after what it means. A **shared measure** is a size
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--control-height` | Height of a control in its default size. | 2.25rem | button |
+| `--control-height` | Height of a control in its default size. | 2.25rem | button, input |
 | `--control-height-sm` | Height of a small control. | 2rem | button |
 | `--control-height-lg` | Height of a large control. | 2.5rem | button |
-| `--control-radius` | Corner radius of a control. | `--radius` minus 2px | button |
-| `--control-font-size` | Font size of a control's label. | 0.875rem | button |
-| `--control-line-height` | Line height of a control's label. | 1.25rem at a font size of 0.875rem | button |
-| `--control-border-width` | Width of the line around a control. | 1px | button |
-| `--control-opacity-disabled` | Opacity of a disabled control. | 0.5 | button |
+| `--control-radius` | Corner radius of a control. | `--radius` minus 2px | button, input, textarea |
+| `--control-font-size` | Font size of a control's text. A text field reads it from the `md` breakpoint up; below, it keeps 1rem. | 0.875rem | button, input, textarea |
+| `--control-line-height` | Line height of a control's label. A text field reads it from the `md` breakpoint up. | 1.25rem at a font size of 0.875rem | button, input, textarea |
+| `--control-border-width` | Width of the line around a control. | 1px | button, input, textarea |
+| `--control-opacity-disabled` | Opacity of a disabled control. | 0.5 | button, input, textarea, label |
 
 ### Focus
 
 | Name | What it is | Default | Read by |
 |---|---|---|---|
-| `--focus-ring-width` | Width of the focus halo. | 3px | button |
-| `--focus-line-width` | Width of the focus line. With 0px there is no line, only the halo. | 0px | button |
-| `--focus-line-offset` | Distance between a control and its focus line. | 0px | button |
+| `--focus-ring-width` | Width of the focus halo. | 3px | button, input, textarea |
+| `--focus-line-width` | Width of the focus line. With 0px there is no line, only the halo. | 0px | button, input, textarea |
+| `--focus-line-offset` | Distance between a control and its focus line. | 0px | button, input, textarea |

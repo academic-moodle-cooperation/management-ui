@@ -320,7 +320,11 @@ function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input
     <Input
       data-slot="sidebar-input"
       data-sidebar="input"
-      className={cn("bg-background h-8 w-full shadow-none", className)}
+      // `dark:bg-input/30` is the fill the input used to keep in dark, where
+      // its own class beat `bg-background`. A class passed to the input now
+      // wins in every state (docs/contribute/component-look.md), so the old
+      // look is written out here.
+      className={cn("bg-background dark:bg-input/30 h-8 w-full shadow-none", className)}
       {...props}
     />
   );

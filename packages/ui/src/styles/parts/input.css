@@ -1,0 +1,194 @@
+/*
+ * Input: the look.
+ *
+ * The component (`components/ui/input.tsx`) carries structure, mechanics and
+ * the mark this sheet selects on:
+ *
+ *   .cn-input              the text field
+ *
+ * `globals.css` imports this file into the cascade layer `ui.parts`, below
+ * every plugin stylesheet and every utility class: a class of the caller wins
+ * in every state.
+ *
+ * WHO CHANGES WHAT
+ *
+ * - A theme sets roles and shared measures on the root element. Every value
+ *   this sheet takes from a theme is `var(--role, <the default look>)`; with
+ *   no role set the field looks as it always did. The names are listed in
+ *   `../roles.json`. The field roles (`--field-…`) are shared by every part
+ *   the user types into or picks a value in.
+ * - A style (`ui.style`) changes what belongs to this part alone: paddings,
+ *   the file button, the colours of selected text. Those are the plain
+ *   declarations below.
+ *
+ * HOW THE STATES WORK
+ *
+ * As in `button.css`: line and text are each declared once, as a chain of
+ * private custom properties (`--_input-…`, no part of any contract):
+ *
+ *   border-color: var(--_input-line-off, var(--_input-line-bad, var(--_input-line-now)));
+ *
+ *   --_input-line-now   the resting line; pointer and focus assign it again
+ *   --_input-line-bad   filled while invalid
+ *   --_input-line-off   filled while disabled
+ *   --_input-fg-off     filled while disabled; empty, the text keeps the
+ *                         inherited colour
+ *
+ * A field has no look of its own while pressed: a press focuses it. The fill
+ * has no state, so it reads its role directly.
+ *
+ * THE FONT SIZE
+ *
+ * Below the `md` breakpoint the text is 1rem and reads no measure: a phone
+ * zooms into a field whose text is smaller than 16px. From `md` up the field
+ * reads `--control-font-size` and `--control-line-height` like a button.
+ *
+ * FOCUS is the line and halo described in `button.css`, with the same roles.
+ */
+
+/* prettier-ignore */
+@property --_input-line { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-focus { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-invalid { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-bad { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-line-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-fg-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-fg-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-halo { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_input-halo-invalid { syntax: "*"; inherits: false; }
+
+/* ------------------------------------------------- base and the chains */
+
+.cn-input {
+  --_input-line: var(--field-border-color, var(--input));
+  --_input-line-hover: var(--field-border-color-hover);
+  --_input-line-focus: var(--field-border-color-focus, var(--ring));
+  --_input-line-invalid: var(--invalid-border-color, var(--destructive));
+  --_input-line-disabled: var(--disabled-border-color);
+  --_input-fg-disabled: var(--text-disabled);
+  --_input-halo: var(--focus-ring-color, color-mix(in oklab, var(--ring) 50%, transparent));
+  --_input-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 20%, transparent)
+  );
+
+  --_input-line-now: var(--_input-line);
+
+  background-color: var(--field-bg, transparent);
+  color: var(--_input-fg-off);
+  border-color: var(--_input-line-off, var(--_input-line-bad, var(--_input-line-now)));
+
+  height: var(--control-height, 2.25rem);
+  padding-inline: 0.75rem;
+  padding-block: 0.25rem;
+  border-style: solid;
+  border-width: var(--control-border-width, 1px);
+  border-radius: var(--control-radius, calc(var(--radius) - 2px));
+  font-size: 1rem;
+  line-height: 1.5;
+  outline-style: none;
+  transition-property: color, box-shadow;
+  transition-timing-function: var(--default-transition-timing-function);
+  transition-duration: var(--default-transition-duration);
+  --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+@media (width >= 48rem) {
+  .cn-input {
+    font-size: var(--control-font-size, 0.875rem);
+    line-height: var(--control-line-height, calc(1.25 / 0.875));
+  }
+}
+.cn-input:is(.dark *) {
+  background-color: var(--field-bg, color-mix(in oklab, var(--input) 30%, transparent));
+  --_input-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 40%, transparent)
+  );
+}
+
+.cn-input::placeholder {
+  color: var(--text-placeholder, var(--muted-foreground));
+}
+
+/* Selected text. Not the state "selected" of a control, so no role: the
+   design tokens. */
+.cn-input::selection {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* The button of a file field. */
+.cn-input::file-selector-button {
+  display: inline-flex;
+  height: 1.75rem;
+  border-style: solid;
+  border-width: 0;
+  background-color: transparent;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  /* A length: the build shortens the quotient 1.25 / 0.875 to five decimals,
+     which lands the text half a pixel off. */
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+/* -------------------------------------------------------------- states */
+
+/* Order: pointer, keyboard focus, invalid, disabled. The chains in the base
+   rule decide which value shows; these rules only fill them. */
+
+@media (hover: hover) {
+  .cn-input:hover {
+    --_input-line-now: var(--_input-line-hover, var(--_input-line));
+  }
+}
+
+.cn-input:focus-visible {
+  --_input-line-now: var(--_input-line-focus);
+  outline-style: solid;
+  outline-width: var(--focus-line-width, 0px);
+  outline-color: var(--focus-line-color, var(--ring));
+  outline-offset: var(--focus-line-offset, 0px);
+  --tw-ring-color: var(--_input-halo);
+  /* Line and distance are Tailwind's "ring offset": the halo, and a ring a
+     caller adds with `ring-*`, start outside of them. */
+  --tw-ring-offset-width: calc(var(--focus-line-offset, 0px) + var(--focus-line-width, 0px));
+  --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+    var(--focus-line-offset-color, transparent);
+  --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+    calc(var(--focus-ring-width, 3px) + var(--tw-ring-offset-width))
+    var(--tw-ring-color, currentcolor);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+.cn-input[aria-invalid="true"] {
+  --_input-line-bad: var(--_input-line-invalid);
+  --_input-halo: var(--_input-halo-invalid);
+  --tw-ring-color: var(--_input-halo);
+}
+
+/* Disabled: the fade as before, and a colour of its own where a role says so. */
+.cn-input:disabled {
+  --_input-line-off: var(--_input-line-disabled);
+  --_input-fg-off: var(--_input-fg-disabled);
+  opacity: var(--control-opacity-disabled, 0.5);
+}

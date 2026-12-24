@@ -1,0 +1,35 @@
+/*
+ * Label: the look.
+ *
+ * The component (`components/ui/label.tsx`) carries structure, mechanics and
+ * the mark this sheet selects on:
+ *
+ *   .cn-label              the label of a control
+ *
+ * `globals.css` imports this file into the cascade layer `ui.parts`, below
+ * every plugin stylesheet and every utility class: a class of the caller wins
+ * in every state.
+ *
+ * A label has no colour of its own; it shows the inherited text colour. What
+ * is here is shape, and a style (`ui.style`) changes it: the size and weight
+ * of the type and the gap to an element inside the label.
+ *
+ * A label fades with its control. It learns that the control is disabled from
+ * its surroundings, the way the component always did: a disabled element
+ * marked `peer` before it, or an ancestor marked `group` that carries
+ * `data-disabled="true"`. The fade is the shared measure of every control.
+ * That such a label takes no pointer and shows the "not allowed" cursor is
+ * mechanics and stays in the component.
+ */
+
+.cn-label {
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.cn-label:is(:where(.peer):disabled ~ *),
+.cn-label:is(:where(.group)[data-disabled="true"] *) {
+  opacity: var(--control-opacity-disabled, 0.5);
+}
