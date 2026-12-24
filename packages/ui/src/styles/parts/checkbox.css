@@ -1,0 +1,212 @@
+/*
+ * Checkbox: the look.
+ *
+ * The component (`components/ui/checkbox.tsx`) carries structure, mechanics
+ * and the marks this sheet selects on:
+ *
+ *   .cn-checkbox             the box
+ *   .cn-checkbox-indicator   what holds the check mark
+ *
+ * The primitive sets `data-state` on the box: "checked", "unchecked" or
+ * "indeterminate".
+ *
+ * `globals.css` imports this file into the cascade layer `ui.parts`, below
+ * every plugin stylesheet and every utility class: a class of the caller wins
+ * in every state.
+ *
+ * WHO CHANGES WHAT
+ *
+ * - A theme sets roles and shared measures on the root element. Every value
+ *   this sheet takes from a theme is `var(--role, <the default look>)`; with
+ *   no role set the box looks as it always did. The names are listed in
+ *   `../roles.json`.
+ * - A style (`ui.style`) changes what belongs to the box alone: its size, its
+ *   corner, the width of its line and the size of the check mark. Those are
+ *   the plain declarations below.
+ *
+ * TWO LOOKS
+ *
+ * Unchecked, the box is a field: it reads the field roles (`--field-…`) like
+ * an input. Checked, it shows the state "selected" and reads `--selected-…`,
+ * the roles every part reads that shows a chosen value. Its line then follows
+ * its fill and, as before, does not change with focus or when invalid.
+ *
+ * "Indeterminate" has no look of its own, as before: the box looks unchecked
+ * and shows the check mark.
+ *
+ * HOW THE STATES WORK
+ *
+ * As in `button.css`: fill, text and line are each declared once, as a chain
+ * of private custom properties (`--_check-…`, no part of any contract). The
+ * base rule wires the unchecked look, the rule for "checked" wires roles into
+ * the same names, and the state rules at the end copy them into the chains
+ * and know nothing about either.
+ *
+ * FOCUS is the line and halo described in `button.css`, with the same roles.
+ */
+
+/* prettier-ignore */
+@property --_check-bg { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-bg-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-bg-pressed { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-bg-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-bg-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-bg-down { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-bg-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-fg { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-fg-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-fg-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-hover { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-focus { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-pressed { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-invalid { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-disabled { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-now { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-down { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-bad { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-line-off { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-halo { syntax: "*"; inherits: false; }
+/* prettier-ignore */
+@property --_check-halo-invalid { syntax: "*"; inherits: false; }
+
+/* ------------------------------------------------- base and the chains */
+
+/* Unchecked: a field. */
+.cn-checkbox {
+  --_check-bg: var(--field-bg, transparent);
+  --_check-line: var(--field-border-color, var(--input));
+  --_check-line-hover: var(--field-border-color-hover);
+  --_check-line-focus: var(--field-border-color-focus, var(--ring));
+  --_check-line-invalid: var(--invalid-border-color, var(--destructive));
+  --_check-line-disabled: var(--disabled-border-color);
+  --_check-halo: var(--focus-ring-color, color-mix(in oklab, var(--ring) 50%, transparent));
+  --_check-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 20%, transparent)
+  );
+
+  --_check-bg-now: var(--_check-bg);
+  --_check-line-now: var(--_check-line);
+
+  background-color: var(--_check-bg-off, var(--_check-bg-down, var(--_check-bg-now)));
+  color: var(--_check-fg-off, var(--_check-fg));
+  border-color: var(
+    --_check-line-off,
+    var(--_check-line-bad, var(--_check-line-down, var(--_check-line-now)))
+  );
+
+  width: 1rem;
+  height: 1rem;
+  border-style: solid;
+  border-width: 1px;
+  border-radius: 4px;
+  outline-style: none;
+  transition-property: box-shadow;
+  transition-timing-function: var(--default-transition-timing-function);
+  transition-duration: var(--default-transition-duration);
+  --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+.cn-checkbox:is(.dark *) {
+  --_check-bg: var(--field-bg, color-mix(in oklab, var(--input) 30%, transparent));
+  --_check-halo-invalid: var(
+    --focus-ring-color-invalid,
+    color-mix(in oklab, var(--destructive) 40%, transparent)
+  );
+}
+
+.cn-checkbox-indicator svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* Checked: the state "selected". The line follows the fill in every state.
+   Pressed falls back to the role for the pointer, as an action does. */
+.cn-checkbox[data-state="checked"] {
+  --_check-bg: var(--selected-bg, var(--primary));
+  --_check-fg: var(--selected-color, var(--primary-foreground));
+  --_check-line: var(--_check-bg);
+  --_check-bg-hover: var(--selected-bg-hover);
+  --_check-line-hover: var(--selected-bg-hover);
+  --_check-line-focus: var(--_check-line);
+  --_check-bg-pressed: var(--selected-bg-hover);
+  --_check-line-pressed: var(--selected-bg-hover);
+  --_check-line-invalid: var(--_check-line-now);
+  --_check-bg-disabled: var(--disabled-bg);
+  --_check-fg-disabled: var(--disabled-color);
+  --_check-line-disabled: var(--disabled-bg);
+}
+
+/* -------------------------------------------------------------- states */
+
+/* Order: pointer, keyboard focus, pressed, invalid, disabled. The chains in
+   the base rule decide which value shows; these rules only fill them. */
+
+@media (hover: hover) {
+  .cn-checkbox:hover {
+    --_check-bg-now: var(--_check-bg-hover, var(--_check-bg));
+    --_check-line-now: var(--_check-line-hover, var(--_check-line));
+  }
+}
+
+.cn-checkbox:focus-visible {
+  --_check-line-now: var(--_check-line-focus);
+  outline-style: solid;
+  outline-width: var(--focus-line-width, 0px);
+  outline-color: var(--focus-line-color, var(--ring));
+  outline-offset: var(--focus-line-offset, 0px);
+  --tw-ring-color: var(--_check-halo);
+  /* Line and distance are Tailwind's "ring offset": the halo, and a ring a
+     caller adds with `ring-*`, start outside of them. */
+  --tw-ring-offset-width: calc(var(--focus-line-offset, 0px) + var(--focus-line-width, 0px));
+  --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+    var(--focus-line-offset-color, transparent);
+  --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+    calc(var(--focus-ring-width, 3px) + var(--tw-ring-offset-width))
+    var(--tw-ring-color, currentcolor);
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+.cn-checkbox:active {
+  --_check-bg-down: var(--_check-bg-pressed);
+  --_check-line-down: var(--_check-line-pressed);
+}
+
+.cn-checkbox[aria-invalid="true"] {
+  --_check-line-bad: var(--_check-line-invalid);
+  --_check-halo: var(--_check-halo-invalid);
+  --tw-ring-color: var(--_check-halo);
+}
+
+/* Disabled: the fade as before, and a colour of its own where a role says so. */
+.cn-checkbox:disabled {
+  --_check-bg-off: var(--_check-bg-disabled);
+  --_check-fg-off: var(--_check-fg-disabled);
+  --_check-line-off: var(--_check-line-disabled);
+  opacity: var(--control-opacity-disabled, 0.5);
+}

@@ -60,16 +60,16 @@ A baseline is only valid for the machine, the browser version and the base commi
 
 ## Plugin pages
 
-The gallery shows a base component alone. A plugin writes it with classes of its own, next to other elements, and that is where a change to a component can show without the gallery noticing: a class of the plugin that used to lose now holds, or a button gets narrower and its neighbour moves. The scenes cover buttons, text fields and labels.
+The gallery shows a base component alone. A plugin writes it with classes of its own, next to other elements, and that is where a change to a component can show without the gallery noticing: a class of the plugin that used to lose now holds, or a button gets narrower and its neighbour moves. The scenes cover buttons, text fields, checkboxes and labels.
 
 `--plugin-pages` measures that on real pages. It starts the shell with a mocked backend and drives it to six scenes:
 
 | Scene | Page | Elements measured |
 |---|---|---|
 | `discover` | Marketplace, tab "Discover", with an invented registry | Remove and Install of a registry entry, refresh, the trigger of the developer section |
-| `developer` | The same, with the developer section open | The URL field and the search field, also with focus; the three labels of the section |
+| `developer` | The same, with the developer section open | The URL field and the search field, also with focus; the three labels of the section; its two checkboxes, one of them also checked |
 | `error-banner` | The same, after a load that failed | Dismiss |
-| `loading` | The developer section while a plugin loads from a URL | Try and Install with their spinners, the disabled URL field |
+| `loading` | The developer section while a plugin loads from a URL | Try and Install with their spinners, the disabled URL field and checkboxes |
 | `theme-dialog` | Marketplace, tab "Themes", the dialog of an installed theme | Remove, also pressed |
 | `series-back` | Series, the create dialog after picking a way to create one | Back |
 
@@ -84,7 +84,7 @@ node apps/playground/scripts/compare.mjs tmp/gallery/base tmp/gallery/head
 
 To measure only the plugin pages, add `--skip captures,computed,caller-wins,roles`. One engine takes about half a minute per side, after the build.
 
-The output is in `<out>/plugin-pages/`: a capture of the viewport per scene and per element under the pointer or with focus, in `<engine>/<light|dark>/`, and `values-<engine>.json` with seventeen computed values of each element and of the icon inside it. `compare.mjs` adds two lines to its summary, one for the captures and one for the values, and prints every differing value with its element and state.
+The output is in `<out>/plugin-pages/`: a capture of the viewport per scene and per element under the pointer or with focus, in `<engine>/<light|dark>/`, and `values-<engine>.json` with eighteen computed values of each element and of the icon inside it. `compare.mjs` adds two lines to its summary, one for the captures and one for the values, and prints every differing value with its element and state.
 
 Three things in the scenes are staged, so that a state shows at all:
 

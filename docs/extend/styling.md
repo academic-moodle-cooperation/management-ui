@@ -139,10 +139,10 @@ Below `plugins` sits the layer `ui`. It is reserved for `@oc-mui/ui`: the look o
 
 Because `ui` is below `plugins` and `utilities`, a rule of your plugin's stylesheet and a utility class you pass to a component both beat the component's own look, in every state and without `!important`. Because it is above `base`, the host's preflight reset does not reach a component.
 
-The components move into `ui` one at a time. Moved so far: `Button` (and `buttonVariants()`), `Input`, `Textarea` and `Label`. For a moved component two things change for you:
+The components move into `ui` one at a time. Moved so far: `Button` (and `buttonVariants()`), `Input`, `Textarea`, `Label` and `Checkbox`. For a moved component two things change for you:
 
 - **A class you pass wins in every state.** `<Button className="bg-card">` used to keep the button's own fill under the pointer, because the button's `hover:` utility and your class were equals in the same layer. Now your class holds under the pointer, with focus and while pressed. If you want the state back, say so: `hover:bg-accent`. The same holds for the dark variant and for a breakpoint: `<Input className="bg-background">` keeps that fill in dark mode, and `<Input className="text-xs">` keeps that size on a wide screen, where the input's own `dark:` and `md:` utilities used to win.
-- **Its look is no longer a set of utility classes.** A selector that aimed at one of them (`.bg-primary`, `[class*="rounded-md"]`) stops matching. Select on the component's marks instead (`.cn-button`, `.cn-button-variant-outline`, `.cn-input`, `.cn-textarea`, `.cn-label`).
+- **Its look is no longer a set of utility classes.** A selector that aimed at one of them (`.bg-primary`, `[class*="rounded-md"]`) stops matching. Select on the component's marks instead (`.cn-button`, `.cn-button-variant-outline`, `.cn-input`, `.cn-textarea`, `.cn-label`, `.cn-checkbox`).
 
 ### No preflight in a plugin stylesheet
 
@@ -298,7 +298,7 @@ Design tokens (`--primary`, `--border`, `--radius`) reach every component at onc
 
 A role that is not set costs nothing: the component shows its default look, which is derived from the tokens. A theme that sets tokens only keeps working unchanged.
 
-- The names are listed in [Roles and shared measures](../reference/roles.md), generated from [`roles.json`](../../packages/ui/src/styles/roles.json). Only components whose look has moved into the `ui` layer read roles; today the button, the input, the textarea and the label.
+- The names are listed in [Roles and shared measures](../reference/roles.md), generated from [`roles.json`](../../packages/ui/src/styles/roles.json). Only components whose look has moved into the `ui` layer read roles; today the button, the input, the textarea, the label and the checkbox.
 - **The list is not stable yet.** Names can change until the major version of `@oc-mui/ui` that completes the move. Until then, treat a role in a theme as something to re-check on an upgrade.
 - A colour set on the root with a literal value applies in dark mode too, and replaces the component's own dark default. Set it again inside `.dark`.
 - **A theme is a list of values**: custom properties on `:root` and inside `.dark`, plus `@font-face` for fonts it ships. No selectors, no other properties. A rule in a theme file is unlayered and would beat every component and every class a caller passes. `pnpm check:styles` checks the bundled themes for it.

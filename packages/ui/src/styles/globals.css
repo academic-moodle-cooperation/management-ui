@@ -46,6 +46,7 @@
 
 /* The look of the base components, one stylesheet per component. */
 @import "./parts/button.css" layer(ui.parts);
+@import "./parts/checkbox.css" layer(ui.parts);
 @import "./parts/input.css" layer(ui.parts);
 @import "./parts/label.css" layer(ui.parts);
 @import "./parts/textarea.css" layer(ui.parts);

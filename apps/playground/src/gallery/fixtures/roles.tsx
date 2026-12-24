@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   Input,
   Label,
   Textarea,
@@ -18,7 +19,8 @@ import { Row, Section } from "../Section";
  * `"form": "disabled"`); `scripts/check-roles.mjs` sets each name alone on the
  * root element and reads these elements. A case is `<component>-<variant>`,
  * and `<component>-<variant>@<size>` for a size other than the default; a
- * component without variants is its own case (`input`).
+ * component without variants is its own case (`input`), and a state the
+ * component is in from the start reads like a variant (`checkbox-checked`).
  *
  * Every component whose look is a stylesheet is rendered here plain, disabled
  * and invalid, with nothing passed to it. The fields are empty, so that their
@@ -88,6 +90,13 @@ export function RolesFixture() {
             aria-label="Textarea"
             {...state(form)}
             {...marks(`textarea|${form}`)}
+          />
+          <Checkbox aria-label="Unchecked" {...state(form)} {...marks(`checkbox|${form}`)} />
+          <Checkbox
+            aria-label="Checked"
+            defaultChecked
+            {...state(form)}
+            {...marks(`checkbox-checked|${form}`)}
           />
         </Row>
       ))}

@@ -2,7 +2,7 @@
 
 For contributors who change how a base component of `@oc-mui/ui` looks. Afterwards you'll know where the look lives, how to add a state, a role or a style, and which checks hold you to the rules.
 
-The decision behind this page is [ADR-004](../reference/decisions/004-component-look-as-role-stylesheet.md). The move happens one component at a time. Moved so far: the button, the input, the textarea and the label. A component that has not moved yet still carries its look in utility classes, and nothing on this page applies to it.
+The decision behind this page is [ADR-004](../reference/decisions/004-component-look-as-role-stylesheet.md). The move happens one component at a time. Moved so far: the button, the input, the textarea, the label and the checkbox. A component that has not moved yet still carries its look in utility classes, and nothing on this page applies to it.
 
 ## Where the look lives
 
@@ -13,7 +13,7 @@ A moved component has two halves.
 | Structure | `packages/ui/src/components/ui/<component>.tsx` | The element, the marks the stylesheet selects on, and mechanics: layout, that text does not wrap, that an icon does not shrink |
 | Look | `packages/ui/src/styles/parts/<component>.css` | Colours, lines, radii, paddings, type and the look of every state |
 
-The marks are class names in the naming of shadcn/ui: `cn-button`, `cn-button-variant-outline`, `cn-button-size-sm`. `buttonVariants()` returns them, so an element that only uses `buttonVariants()` carries the look. A component without variants has one mark: `cn-input`, `cn-textarea`, `cn-label`.
+The marks are class names in the naming of shadcn/ui: `cn-button`, `cn-button-variant-outline`, `cn-button-size-sm`. `buttonVariants()` returns them, so an element that only uses `buttonVariants()` carries the look. A component without variants has one mark: `cn-input`, `cn-textarea`, `cn-label`. A part inside a component gets a mark of its own when the sheet styles it: `cn-checkbox-indicator`.
 
 `globals.css` imports every stylesheet into the cascade layer `ui.parts`. That layer sits below `plugins` and below `utilities`, so a class a caller passes wins in every state ([Styling → Load order](../extend/styling.md#load-order)).
 
@@ -104,7 +104,7 @@ Do not add a link "for later". A chain is as long as the states that have a valu
 
 A role is a promise to every theme. Add one only when a design states the value and a component reads it.
 
-1. **Name it after what it means**, not after the component: `--action-primary-bg-busy`, not `--button-busy-bg`. Another component with a primary action will read the same name.
+1. **Name it after what it means**, not after the component: `--action-primary-bg-busy`, not `--button-busy-bg`. Another component with a primary action will read the same name. A state several components show is named after the state: a checked box reads `--selected-bg`, and so will every other part that shows a chosen value.
 2. **Read it in the stylesheet**, with the default look as its fallback, or with none when the default is "no change":
 
    ```css
