@@ -15,10 +15,11 @@ import type { Locator, Page } from "@playwright/test";
  * (docs/contribute/visual-proof.md).
  *
  * Not a test in the assert-something sense. Each case drives the shell to one
- * scene in which buttons of a plugin show that carry classes of their own, and
- * writes two things: a capture of the viewport, and computed values of each
- * such button and of the icon inside it, at rest and under the pointer. Two
- * runs, a baseline and a branch, are compared by `compare.mjs`.
+ * scene in which buttons, text fields and labels of a plugin show that carry
+ * classes of their own, and writes two things: a capture of the viewport, and
+ * computed values of each such element and of the icon inside it, at rest,
+ * under the pointer and, for a text field, with focus. Two runs, a baseline
+ * and a branch, are compared by `compare.mjs`.
  *
  * The component gallery measures the base components in isolation. This tier
  * is what it cannot show: a button as a plugin really writes it, on its page,
@@ -160,18 +161,23 @@ async function open(page: Page, storage: Record<string, string>): Promise<void> 
   }, storage);
 }
 
-/** Read from the button and from the icon inside it. */
+/** Read from the element (the key `button` in the output) and from the icon inside it. */
 const PROPERTIES = [
   "color",
   "background-color",
   "border-top-color",
   "border-top-width",
+  "border-top-left-radius",
+  "box-shadow",
   "width",
   "height",
   "padding-left",
   "padding-right",
+  "padding-top",
   "column-gap",
   "font-size",
+  "line-height",
+  "font-weight",
   "opacity",
   "margin-left",
 ];
@@ -223,11 +229,14 @@ for (const scheme of ["light", "dark"] as const) {
       await capture(name);
     };
 
-    /** One button: at rest, under the pointer, and pressed where that is asked for. */
+    /**
+     * One element: at rest, under the pointer, and pressed or with keyboard
+     * focus where that is asked for.
+     */
     const site = async (
       key: string,
       locator: Locator,
-      options: { pointer?: boolean; pressed?: boolean } = {},
+      options: { pointer?: boolean; pressed?: boolean; focus?: boolean } = {},
     ) => {
       const record = (state: string, values: unknown) => {
         (records[engine] ??= {})[`${scheme}/${key}/${state}`] = values;
@@ -248,6 +257,14 @@ for (const scheme of ["light", "dark"] as const) {
         // Released elsewhere, so that nothing is clicked.
         await page.mouse.move(0, 0);
         await page.mouse.up();
+      }
+      if (options.focus) {
+        await page.mouse.move(0, 0);
+        // A text field shows its focus look for every kind of focus.
+        await locator.focus();
+        await capture(`${key}-focus`);
+        record("focus", await read(locator));
+        await locator.blur();
       }
       await page.mouse.move(0, 0);
     };
@@ -282,6 +299,24 @@ for (const scheme of ["light", "dark"] as const) {
       await site("dismiss", dismiss);
     });
 
+    test(`marketplace, the developer section — ${scheme}`, async () => {
+      await open(page, {});
+      await page.goto("/management-ui/admin/marketplace/plugins");
+      await page.getByRole("tab", { name: "Discover" }).click();
+      await page.getByRole("button", { name: /Advanced: load a plugin/ }).click();
+      const url = page.locator("#dev-url");
+      await expect(url).toBeVisible({ timeout: 20_000 });
+      await url.scrollIntoViewIfNeeded();
+      await scene("developer");
+
+      // A text field and labels that carry classes of their own.
+      await site("dev-url", url, { focus: true });
+      await site("dev-url-label", page.locator("label[for='dev-url']"), { pointer: false });
+      await site("dev-force-label", page.locator("label[for='dev-force']"), { pointer: false });
+      await site("dev-risk-label", page.locator("label[for='dev-risk-ack']"), { pointer: false });
+      await site("search", page.getByPlaceholder("Search…"), { focus: true });
+    });
+
     test(`marketplace, loading from a URL — ${scheme}`, async () => {
       await open(page, {});
       await page.goto("/management-ui/admin/marketplace/plugins");
@@ -299,6 +334,8 @@ for (const scheme of ["light", "dark"] as const) {
       // Disabled while loading, so there is no pointer state.
       await site("try-loading", tryButton, { pointer: false });
       await site("install-loading", installButton, { pointer: false });
+      // The field is disabled while loading as well.
+      await site("dev-url-loading", page.locator("#dev-url"), { pointer: false });
     });
 
     test(`marketplace, remove a theme — ${scheme}`, async () => {

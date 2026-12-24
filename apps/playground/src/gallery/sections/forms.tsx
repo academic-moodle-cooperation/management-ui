@@ -3,6 +3,7 @@ import {
   Checkbox,
   DatePicker,
   DateTimePicker,
+  DebouncedInput,
   Input,
   Label,
   Select,
@@ -33,6 +34,15 @@ export function InputSection() {
         <Input className="w-64" type="search" placeholder="Search…" />
         <Input className="w-64" type="number" defaultValue={42} />
         <Input className="w-64" type="file" {...shot("file", "focus")} />
+      </Row>
+      {/* A component of the library that renders the input and adds nothing to its look. */}
+      <Row label="Composed">
+        <DebouncedInput
+          className="w-64"
+          aria-label="Debounced"
+          value="Debounced"
+          onChange={() => undefined}
+        />
       </Row>
     </Section>
   );
